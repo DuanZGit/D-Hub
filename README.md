@@ -52,6 +52,7 @@
 | `@duanz/pi-goal-guard` | `/goal` 把目标钉进系统提示 |
 | `@duanz/pi-sol-pi-stats` | 状态栏 token / 上下文用量 |
 | `@duanz/pi-d-restart` | pi-web 安全重启器 |
+| `@duanz/pi-webshare` | 会话/文件分享成公网临时链接 |
 
 ```bash
 pi install npm:@duanz/pi-d-split
@@ -73,7 +74,7 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 ```
 
 > 不要用 `pi install git:...` 装这个仓库。根 `package.json` 是 private、不含扩展清单，git 方式装不进来 —— 这是故意的，避免一次性塞进十个扩展。
-> 技能也没打进任何包里：一次塞 23 个技能进上下文不划算，用到哪个拿哪个。
+> 技能也没打进任何包里：一次塞 27 个技能进上下文不划算，用到哪个拿哪个。
 
 ---
 
@@ -92,6 +93,7 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 | [skill-search](extensions/skill-search/) | 搜本机全部技能，返回该用哪个 + `SKILL.md` 路径 | 工具 |
 | [skill-trigger](extensions/skill-trigger/) | 按任务内容自动匹配技能，省掉手动挑的一步 | 会话开始 |
 | [sol-pi-stats](extensions/sol-pi-stats/) | 状态栏的 token / 上下文用量 | 状态栏 |
+| [webshare](extensions/webshare/) | 把当前会话或任意文件分享成公网临时链接，自建域名不限大小 | 命令 `/webshare` |
 
 ---
 
@@ -122,6 +124,7 @@ d-restart --dry-run        # 只看会动哪些会话
 |---|---|
 | [ask-me](skills/ask-me/) | 不确定用哪个技能时，让它按当前任务列清单 |
 | [show-me](skills/show-me/) | 解释的形态阶梯：文字 → 图 → 交互页 → 自播放讲解 |
+| [code-archaeology](skills/code-archaeology/) | 写码前挖 Git 历史，分清「有意设计 / 历史遗留 / 已失效问题」 |
 | [ponytail](skills/ponytail/) | 最懒但能跑通的方案；附 `-audit`/`-debt`/`-gain`/`-help`/`-review` |
 | [DK](skills/DK/) | 做菜、营养、家电数码的日常决策 |
 | [gushen](skills/gushen/) | 每日挂单 + 投研问答 |

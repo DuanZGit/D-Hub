@@ -32,7 +32,8 @@ pi agent events → sentence batching → ctx.modelRegistry.complete() rewrite �
 - Batching: at least 70 characters before a sentence break, hard cap 300; queue cap of 4 segments drops new ones to stay live
 - Rewrite: 12-second hard timeout; no file names, function names, ports, or paths
 - Isolation: every push carries a `sid`; the front end plays only the current session
-- Tool names use a zero-latency label map (`read` → "take a look"), no model call
+- Tool rows start with a zero-latency placeholder (`read` → "take a look"), then the model rewrites them into what it is looking for and why — slower, but more specific
+- Emoji is not forced or fixed: the model decides where to place them and how many; the front end neither adds nor moves them
 
 ## Usage
 
@@ -46,7 +47,7 @@ Local endpoints: `GET /live` (SSE), `GET /health`, `GET /ping`.
 
 ## Prerequisite
 
-The strip is front-end code and needs a pi-web injection: `cn-assets/pi-web-live.js` is inlined into `public/sw.js` through `patches.json`, replayed after pi-web upgrades by [pi-web-patch-keeper](https://github.com/DuanZGit/D-Hub/tree/master/extensions/pi-web-patch-keeper).
+The strip is front-end code and needs a pi-web injection: `cn-assets/d-live.js` is inlined into `public/sw.js` through `patches.json`, replayed after pi-web upgrades by [pi-web-patch-keeper](https://github.com/DuanZGit/D-Hub/tree/master/extensions/pi-web-patch-keeper).
 
 Without that injection the SSE server still runs; nothing shows in the page.
 

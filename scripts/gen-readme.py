@@ -53,7 +53,7 @@ PKGS: dict[str, dict] = {}
 PKGS["auto-name"] = {
     "zh": {
         "tagline": "会话聊到一定量，标题自己换成能看懂的那句",
-        "sub": "两层命名 · 首条消息秒命名 · 每 20 条会话条目精修一次",
+        "sub": "两层命名 · 首条消息秒命名 · 每 3 条用户消息精修一次 · 手动改过的名字不再被覆盖",
         "body": """
 ## 它解决什么
 
@@ -61,10 +61,16 @@ PKGS["auto-name"] = {
 
 这个扩展让标题自己长出来，分两层：
 
-1. **零成本起名**：agent 刚启动、会话还没有名字时，直接把第一条用户消息的前 24 个字设成标题。侧栏和完成通知立刻可辨识。
-2. **模型精修**：每轮彻底跑完后检查一次，距上次命名新增 ≥ 20 条会话条目，就调 pi-web 的 `POST /api/sessions/:id/auto-name` 重新生成一次标题。
+1. **零成本起名**：agent 刚启动、会话还没有名字时，直接把第一条用户消息的前 24 个字设成标题。侧栏和完成通知立刻可辨识。首轮启动常常拿不到会话条目，所以一轮跑完时还会补一次，保证只聊一句的会话也有名字。
+2. **模型精修**：每轮彻底跑完后检查一次，距上次命名新增 ≥ 3 条用户消息，就调 pi-web 的 `POST /api/sessions/:id/auto-name` 重新生成一次标题。
 
 两层之间用状态文件隔开，不会每轮都去调模型。
+
+## 三条纪律
+
+- **钉住**：你手动改过名字之后，这个会话永久停止自动命名。想恢复自动，删掉状态文件里对应的 sessionId 条目即可。
+- **锚定**：新标题和旧标题高度相似（字符二元组重合度 ≥ 0.7）时保留旧标题，同一主题不会被反复换措辞。
+- **单飞**：同一会话同时只跑一次命名，不同会话互不阻塞。
 
 ## 用法
 
@@ -76,26 +82,28 @@ CLI 模式下没有 `PI_SESSION_ID`，扩展自己跳过，不会报错。
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `AUTO_NAME_STEP` | `20` | 新增多少条会话条目触发一次精修 |
+| `AUTO_NAME_STEP` | `3` | 新增多少条用户消息触发一次精修（工具调用不计） |
 | `AUTO_NAME_DEBOUNCE` | `300` | 两次命名的最小间隔（秒） |
+| `AUTO_NAME_KEEP_SIM` | `0.7` | 新旧标题相似度达到该值就保留旧标题，设 `0` 关闭 |
 | `AUTO_NAME_QUICK_MAX` | `24` | 首层截断的最大字数 |
 | `AUTO_NAME_OFF` | 空 | 设为 `1` 临时关闭 |
 | `PI_WEB_PORT` | 自动探测 | 先试 `30142`，再试 `30152` |
 
 ## 状态与日志
 
-- `~/.pi/agent/auto-name-state.json`：按 sessionId 记录条目数与上次命名时间
+- `~/.pi/agent/auto-name-state.json`：按 sessionId 记录用户消息数、上次命名时间、上次写入的标题与钉住状态
 - `~/.pi/agent/auto-name.log`：每次命名的时间、触发原因、结果
 
 ## 限制
 
 - 需要 pi-web 的 auto-name 接口，纯 CLI 环境不生效。
-- 精修会消耗当前模型的 token，所以有 20 条 + 300 秒双阈值挡着。
+- 精修会消耗当前模型的 token，所以有 3 条用户消息 + 300 秒双阈值挡着。
+- 相似度判断只能拦住措辞微调；主题真的换了但用词接近时，可能多留一次旧标题。
 """,
     },
     "en": {
             "tagline": "Session titles rename themselves once a conversation grows",
-            "sub": "Two-tier naming · instant title from the first message · refine every 20 entries",
+            "sub": "Two-tier naming · instant title from the first message · refine every 3 user messages · manual renames are never overwritten",
             "body": """
 ## Why
 
@@ -103,10 +111,16 @@ A new session title is either empty or the first message cut off mid-sentence. T
 
 This extension grows titles on its own, in two tiers:
 
-1. **Free naming** — when the agent starts and the session has no title, take the first 24 characters of the first user message. The sidebar and completion notifications become readable immediately.
-2. **Model refinement** — after each completed turn, if at least 20 new session entries appeared since the last naming, call pi-web's `POST /api/sessions/:id/auto-name` to regenerate.
+1. **Free naming** — when the agent starts and the session has no title, take the first 24 characters of the first user message. The sidebar and completion notifications become readable immediately. The first `agent_start` often cannot see the session entries yet, so it also retries once when the turn settles, which covers sessions that end after a single message.
+2. **Model refinement** — after each completed turn, if at least 3 new user messages appeared since the last naming, call pi-web's `POST /api/sessions/:id/auto-name` to regenerate.
 
 State the last naming per session, so it never calls a model every turn.
+
+## Three rules
+
+- **Pin** — once you rename a session by hand, automatic naming stops for it permanently. To re-enable, delete that session's entry from the state file.
+- **Anchor** — if the new title is highly similar to the current one (character-bigram overlap ≥ 0.7), the old title is kept, so the same topic is not reworded over and over.
+- **Single flight** — one naming call per session at a time; different sessions never block each other.
 
 ## Usage
 
@@ -118,21 +132,23 @@ In CLI mode there is no `PI_SESSION_ID`, so the extension skips itself silently.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `AUTO_NAME_STEP` | `20` | New entries required before a refinement |
+| `AUTO_NAME_STEP` | `3` | New user messages required before a refinement (tool calls do not count) |
 | `AUTO_NAME_DEBOUNCE` | `300` | Minimum seconds between renames |
+| `AUTO_NAME_KEEP_SIM` | `0.7` | Keep the old title when similarity reaches this value; `0` disables |
 | `AUTO_NAME_QUICK_MAX` | `24` | Max characters for the instant title |
 | `AUTO_NAME_OFF` | empty | Set to `1` to disable |
 | `PI_WEB_PORT` | auto | Tries `30142`, then `30152` |
 
 ## State and logs
 
-- `~/.pi/agent/auto-name-state.json` — entry count and last rename per session
+- `~/.pi/agent/auto-name-state.json` — user-message count, last rename time, last written title, and pin state per session
 - `~/.pi/agent/auto-name.log` — one line per rename with trigger and result
 
 ## Limits
 
 - Requires pi-web's auto-name endpoint; no effect in pure CLI.
-- Refinement costs tokens from the current model, hence the 20-entry / 300-second gates.
+- Refinement costs tokens from the current model, hence the 3-user-message / 300-second gates.
+- Similarity only catches rewording; if the topic truly changed but the wording stayed close, an old title may survive one extra round.
 """,
     },
 }
@@ -158,7 +174,8 @@ pi agent 事件 → 按句切段 → ctx.modelRegistry.complete() 改写 → 本
 - 切段：至少 70 字才允许按句号切，硬上限 300 字；队列上限 4 段，超了丢新段，保证实时性
 - 改写：单次硬超时 12 秒；不写文件名、函数名、端口、路径
 - 隔离：每条推送带 `sid`，前端只播当前会话的
-- 工具名走零延迟映射表（`read` → 「看一眼」），不调模型
+- 工具行先用零延迟规则占位（`read` → 「看一眼」），随后由模型改写成「在哪找什么、为了什么」，慢一点但更具体
+- emoji 不强制、不固定：模型按内容自己决定放哪、放几个，前端不补也不挪位置
 
 ## 用法
 
@@ -172,7 +189,7 @@ pi agent 事件 → 按句切段 → ctx.modelRegistry.complete() 改写 → 本
 
 ## 前置条件
 
-浮层是前端代码，需要 pi-web 侧注入：`cn-assets/pi-web-live.js` 由 `patches.json` 以 inline 方式注进 `public/sw.js`，由 [pi-web-patch-keeper](https://github.com/DuanZGit/D-Hub/tree/master/extensions/pi-web-patch-keeper) 在 pi-web 升级后重放。
+浮层是前端代码，需要 pi-web 侧注入：`cn-assets/d-live.js` 由 `patches.json` 以 inline 方式注进 `public/sw.js`，由 [pi-web-patch-keeper](https://github.com/DuanZGit/D-Hub/tree/master/extensions/pi-web-patch-keeper) 在 pi-web 升级后重放。
 
 没有这层注入时，扩展的 SSE 服务照常工作，只是页面上看不到浮层。
 
@@ -201,7 +218,8 @@ pi agent events → sentence batching → ctx.modelRegistry.complete() rewrite �
 - Batching: at least 70 characters before a sentence break, hard cap 300; queue cap of 4 segments drops new ones to stay live
 - Rewrite: 12-second hard timeout; no file names, function names, ports, or paths
 - Isolation: every push carries a `sid`; the front end plays only the current session
-- Tool names use a zero-latency label map (`read` → "take a look"), no model call
+- Tool rows start with a zero-latency placeholder (`read` → "take a look"), then the model rewrites them into what it is looking for and why — slower, but more specific
+- Emoji is not forced or fixed: the model decides where to place them and how many; the front end neither adds nor moves them
 
 ## Usage
 
@@ -215,7 +233,7 @@ Local endpoints: `GET /live` (SSE), `GET /health`, `GET /ping`.
 
 ## Prerequisite
 
-The strip is front-end code and needs a pi-web injection: `cn-assets/pi-web-live.js` is inlined into `public/sw.js` through `patches.json`, replayed after pi-web upgrades by [pi-web-patch-keeper](https://github.com/DuanZGit/D-Hub/tree/master/extensions/pi-web-patch-keeper).
+The strip is front-end code and needs a pi-web injection: `cn-assets/d-live.js` is inlined into `public/sw.js` through `patches.json`, replayed after pi-web upgrades by [pi-web-patch-keeper](https://github.com/DuanZGit/D-Hub/tree/master/extensions/pi-web-patch-keeper).
 
 Without that injection the SSE server still runs; nothing shows in the page.
 
@@ -1021,9 +1039,78 @@ Common failures:
     },
 }
 
+# ---------------------------------------------------------------- webshare
+PKGS["webshare"] = {
+    "zh": {
+        "tagline": "把当前会话或任意文件，变成公网临时链接",
+        "sub": "自建域名 · 不限大小 · 会话转可读 HTML",
+        "body": """
+## 它解决什么
+
+内置的 `/share` 走 GitHub gist / Radius，本机没装 `gh` CLI 就用不了；分享大文件也不稳。
+
+webshare 走自建的 `share.duanz.xin`：不限文件大小，会话 JSONL 会转成一份可读的深色 HTML（工具调用可以展开），图片 / PDF / 压缩包原样分享。
+
+## 用法
+
+```
+/webshare                 # 分享当前会话（JSONL → 可读 HTML，工具调用可展开）
+/webshare <文件路径>      # 原样分享任意文件（图片/PDF/压缩包等）
+/webshare --list          # 列出所有还没删的分享
+/webshare --rm <token>    # 删掉某个分享（token 或完整链接都行）
+```
+
+`/pshare` 是同名别名。
+
+## 依赖
+
+- 本机已装好 `~/.pi/agent/bin/share` 脚本
+- `share.duanz.xin` 的公网入口已配置
+
+## 限制
+
+- 分享链接谁拿到都能看，删掉才失效（`--rm`）
+- 分享内容不经过 npm / GitHub，全部落在自建服务上
+""",
+    },
+    "en": {
+        "tagline": "Turn the current session or any file into a public temporary link",
+        "sub": "Self-hosted domain · no size limit · session rendered as readable HTML",
+        "body": """
+## Why
+
+The built-in `/share` goes through a GitHub gist / Radius and is unusable without `gh` CLI, and it struggles with large files.
+
+webshare uses a self-hosted `share.duanz.xin`: no file-size limit, and a session JSONL is rendered as readable dark HTML (tool calls can be expanded). Images, PDFs and archives are shared as-is.
+
+## Usage
+
+```
+/webshare                 # share the current session (JSONL → readable HTML, collapsible tool calls)
+/webshare <path>          # share any file as-is (images, PDFs, archives)
+/webshare --list          # list live shares
+/webshare --rm <token>    # remove a share (token or full URL)
+```
+
+`/pshare` is an alias.
+
+## Requirements
+
+- `~/.pi/agent/bin/share` installed locally
+- The public entry for `share.duanz.xin` configured
+
+## Limits
+
+- Anyone holding the link can read the share; it stays alive until removed (`--rm`)
+- Nothing goes through npm / GitHub — everything lands on the self-hosted service
+""",
+    },
+}
+
 META = {
     "auto-name": "extensions/auto-name",
     "d-live": "extensions/d-live",
+    "webshare": "extensions/webshare",
     "d-split": "extensions/d-split",
     "goal-guard": "extensions/goal-guard",
     "pi-cmd-guard": "extensions/pi-cmd-guard",
