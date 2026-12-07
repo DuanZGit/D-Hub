@@ -45,6 +45,7 @@
 | `@duanz/pi-auto-name` | 会话自动命名 |
 | `@duanz/pi-d-split` | 会话按切点拆分 |
 | `@duanz/pi-d-live` | 思考与工具调用实时推到界面浮层 |
+| `@duanz/pi-d-usage` | pi-web 顶栏全量用量胶囊与弹窗 |
 | `@duanz/pi-pi-cmd-guard` | 拦住危险命令 |
 | `@duanz/pi-pi-web-patch-keeper` | 升级后重打本地补丁 |
 | `@duanz/pi-skill-search` | 检索本机全部技能 |
@@ -89,6 +90,7 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 | [pi-cmd-guard](extensions/pi-cmd-guard/) | 拦住会毁东西的命令：`cat .env`、裸 `env`、`systemctl restart pi-web` | `tool_call` |
 | [d-split](extensions/d-split/) | 会话聊偏了就按切点拆成两个独立会话，原会话一个字不动 | 工具 `d_split` |
 | [d-live](extensions/d-live/) | 把思考和工具调用实时改写成「内心独白」，经本地 SSE 推到界面顶部浮层 | `thinking_delta` |
+| [d-usage](extensions/d-usage/) | pi-web 顶栏全量用量胶囊与主题自适应弹窗（AGY 配额 + Pi 会话 + Magpie 渠道） | 启动注入 / `/usage-panel` |
 | [goal-guard](extensions/goal-guard/) | `/goal 一句话` 把本次目标钉进系统提示，防止聊着聊着跑题 | 命令 |
 | [skill-search](extensions/skill-search/) | 搜本机全部技能，返回该用哪个 + `SKILL.md` 路径 | 工具 |
 | [skill-trigger](extensions/skill-trigger/) | 按任务内容自动匹配技能，省掉手动挑的一步 | 会话开始 |

@@ -343,6 +343,90 @@ Log: `~/.pi/agent/d-split.log`
     },
 }
 
+# ---------------------------------------------------------------- d-usage
+PKGS["d-usage"] = {
+    "zh": {
+        "tagline": "为 pi-web 顶部工具栏提供全量用量胶囊与主题自适应弹窗",
+        "sub": "AGY 配额 · Pi 会话/7日总览 · Magpie 渠道 · 零外部定时任务 · 自愈注入 · 无损卸载",
+        "body": """
+## 它解决什么
+
+跑长任务时想顺手看一眼额度还剩多少、当前上下文占了多少、最近花了多少钱，得切终端跑命令或者翻几个页面。
+
+d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内置纯 Node 后台采集器，装上即用：
+
+1. **当前会话 & 7 日汇总**：所有 `pi-web` 用户默认可用，实时读当前会话上下文 / Token / 花费 / 缓存命中率，并汇总 7 日趋势。
+2. **AGY 配额**：若本机存在 `agy` CLI（或 `AGY_BIN`），自动启用 5 小时窗口 & 周限额环形进度与重置倒计时。
+3. **Magpie 渠道**：若本机存在 `~/.config/magpie`（或 `MAGPIE_CONFIG_DIR`），自动启用渠道余额预警与 7 日网关吞吐。
+
+## 特性
+
+- **零外部依赖采集**：内置纯 Node 定时采集器（60 秒周期，多会话共享文件锁防并发），原子写入 `<pi-web>/public/pi-web-usage-data.json`。
+- **双模式自愈注入**：兼容原版 `pi-web` `sw.js` 与已打中文补丁的 `sw.js`（不会干扰 `pi-web-zh` / `d-live`），并在 `pi-web` 升级覆盖产物后于下次启动自动恢复注入。
+- **12 套主题自适应**：样式全部走 `pi-web` CSS 变量（`--bg`、`--bg-panel`、`--text`、`--border`、`--accent`），支持顶栏位置（靠左 / 居中 / 中右）、标准胶囊 / 极简图标、隐藏原生右上角统计，以及移动端自适应排版。
+
+> 首次安装并在后台首次生成 `public/pi-web-usage-data.json` 后，重启一次 `pi-web` 服务（例如使用 `/d-restart`），让 Next.js 识别新增静态资源；之后扩展升级或重新注入无需再重启。
+
+## 命令
+
+- `/usage-panel status`：查看检测到的 `pi-web` 路径、注入状态与数据快照更新时间
+- `/usage-panel refresh`：立即强制采集一次最新用量数据
+- `/usage-panel inject`：开启并立即重新注入（兼清除禁用状态）
+- `/usage-panel eject`：停止采集并从 `sw.js`、HTML 缓存与静态数据中无损移除本扩展注入的代码（不影响其他补丁）
+
+> 若准备彻底移除扩展，建议先在任意会话运行 `/usage-panel eject`，再执行 `pi remove npm:@duanz/pi-d-usage`。
+
+## 环境变量
+
+| 变量 | 说明 |
+| --- | --- |
+| `PI_WEB_DIR` | 手动指定 `@agegr/pi-web` 安装目录（默认自动探测 `PATH`、全局 `node_modules` 等） |
+| `AGY_BIN` | 手动指定 `agy` CLI 路径（默认查 `~/.local/bin/agy` 与 `PATH`） |
+| `MAGPIE_CONFIG_DIR` | 手动指定 Magpie 配置目录（默认 `~/.config/magpie`） |
+""",
+    },
+    "en": {
+        "tagline": "All-in-one usage pill & theme-adaptive popover for the pi-web top bar",
+        "sub": "AGY quotas · Pi sessions & 7-day summary · Magpie channels · Built-in Node collector · Self-healing · Clean eject",
+        "body": """
+## Why
+
+Checking remaining quota, current context usage, or recent spending during a session shouldn't mean leaving `pi-web` for a terminal command.
+
+d-usage embeds an adaptive usage pill and multi-tab popover directly into the `pi-web` top bar, backed by a built-in pure Node collector:
+
+1. **Pi sessions & 7-day trends**: Works out of the box on any `pi-web` setup for current session tokens, context usage, cost, cache hit rate, and 7-day session totals.
+2. **AGY quotas**: Automatically unlocks 5-hour & weekly quota gauges and reset timers when the `agy` CLI (or `AGY_BIN`) is available.
+3. **Magpie channels**: Automatically unlocks channel balances & 7-day gateway stats when `~/.config/magpie` (or `MAGPIE_CONFIG_DIR`) exists.
+
+## Features
+
+- **Zero external daemon required**: Built-in pure Node collector (60s interval with cross-session lockfile coordination) atomically writes `<pi-web>/public/pi-web-usage-data.json`.
+- **Self-healing dual-mode injector**: Works on both vanilla `pi-web` `sw.js` and custom-patched `sw.js` without disturbing existing patches, and re-applies automatically after `pi-web` upgrades.
+- **Theme-native UI**: Uses `pi-web` CSS custom properties (`--bg`, `--bg-panel`, `--text`, `--border`, `--accent`), supporting bar alignment, compact badge mode, optional hiding of the native stats widget, and mobile-friendly layouts.
+
+> On very first install, once `public/pi-web-usage-data.json` is created for the first time, restart `pi-web` once so Next.js registers the static JSON asset. Subsequent updates and self-healing injections work without restarting.
+
+## Commands
+
+- `/usage-panel status`: Inspect detected `pi-web` directory, injection state, and snapshot freshness
+- `/usage-panel refresh`: Force an immediate data collection pass
+- `/usage-panel inject`: Re-enable and re-inject frontend assets
+- `/usage-panel eject`: Stop collector and cleanly strip all injected code/assets without affecting other patches
+
+> Before uninstalling via `pi remove npm:@duanz/pi-d-usage`, run `/usage-panel eject` to remove the injected client hooks cleanly.
+
+## Environment Variables
+
+| Variable | Description |
+| --- | --- |
+| `PI_WEB_DIR` | Override `@agegr/pi-web` installation directory |
+| `AGY_BIN` | Override path to `agy` CLI |
+| `MAGPIE_CONFIG_DIR` | Override Magpie config directory (default `~/.config/magpie`) |
+""",
+    },
+}
+
 # ---------------------------------------------------------------- goal-guard
 PKGS["goal-guard"] = {
     "zh": {
@@ -1112,6 +1196,7 @@ META = {
     "d-live": "extensions/d-live",
     "webshare": "extensions/webshare",
     "d-split": "extensions/d-split",
+    "d-usage": "extensions/d-usage",
     "goal-guard": "extensions/goal-guard",
     "pi-cmd-guard": "extensions/pi-cmd-guard",
     "pi-web-patch-keeper": "extensions/pi-web-patch-keeper",

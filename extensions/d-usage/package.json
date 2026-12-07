@@ -1,0 +1,35 @@
+{
+  "name": "@duanz/pi-d-usage",
+  "version": "1.0.0",
+  "description": "pi-web 顶部全量用量胶囊与主题自适应弹窗（AGY 配额 + Pi 会话/全局 + Magpie 渠道）",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi-web"
+  ],
+  "license": "MIT",
+  "author": "DuanZ",
+  "homepage": "https://github.com/DuanZGit/D-Hub/tree/master/extensions/d-usage",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuanZGit/D-Hub.git",
+    "directory": "extensions/d-usage"
+  },
+  "files": [
+    "index.ts",
+    "src",
+    "assets",
+    "README.md",
+    "README.en.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "image": "https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/d-usage.png"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
