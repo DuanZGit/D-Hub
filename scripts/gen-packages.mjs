@@ -33,6 +33,12 @@ const exts = {
   "auto-name": ["会话消息涨到阈值就自动重新生成标题，完成通知一眼看出是哪个会话", "extensions/auto-name", "./index.ts"],
   "d-live": ["把模型思考与工具调用实时改写成内心独白，推到 pi-web 界面顶部浮层", "extensions/d-live", "./index.ts"],
   "d-split": ["会话聊偏了按切点拆成两个独立会话，原会话不动", "extensions/d-split", "./index.ts", { typebox: true }],
+  "d-usage": [
+    "pi-web 顶部全量用量胶囊与主题自适应弹窗（AGY 配额 + Pi 会话/全局 + Magpie 渠道）",
+    "extensions/d-usage",
+    "./index.ts",
+    { files: ["index.ts", "src", "assets", "README.md", "README.en.md"] },
+  ],
   "goal-guard": ["用 /goal 把本次目标钉进系统提示，防止聊着聊着跑题", "extensions/goal-guard", "./index.ts"],
   "pi-cmd-guard": ["拦住会毁东西的命令：cat .env、裸 env、systemctl restart pi-web", "extensions/pi-cmd-guard", "./index.ts"],
   "pi-web-patch-keeper": ["pi-web 升级会覆盖本地补丁，这个扩展在启动时把它们重新打上", "extensions/pi-web-patch-keeper", "./index.ts"],
@@ -45,7 +51,7 @@ const exts = {
 let n = 0;
 for (const [name, [desc, dir, entry, extra]] of Object.entries(exts)) {
   const pkg = {
-    name: `@duanz/pi-${name}`,
+    name: extra?.pkgName ?? `@duanz/pi-${name}`,
     version: nextVersion(dir),
     description: desc,
     type: "module",
@@ -54,8 +60,8 @@ for (const [name, [desc, dir, entry, extra]] of Object.entries(exts)) {
     author: "DuanZ",
     homepage: `https://github.com/DuanZGit/D-Hub/tree/master/${dir}`,
     repository: { ...REPO, directory: dir },
-    files: ["index.ts", "README.md", "README.en.md"],
-    pi: { extensions: [entry], image: image(name) },
+    files: extra?.files ?? ["index.ts", "README.md", "README.en.md"],
+    pi: extra?.noImage ? { extensions: [entry] } : { extensions: [entry], image: image(name) },
     engines: { node: ">=20" },
   };
   if (extra?.typebox) {

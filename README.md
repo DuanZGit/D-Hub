@@ -1,28 +1,36 @@
-# DHub
+# D-Hub
 
-**个人的 agent 工具箱** — pi 扩展、独立插件与 agent 技能，一个仓库全收。
+<p align="center"><a href="./README.en.md">English</a> | <strong>中文</strong></p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D20-black.svg)](https://nodejs.org)
-[![npm](https://img.shields.io/badge/npm-%40duanz-black.svg)](https://www.npmjs.com/org/duanz)
+<p align="center"><strong>个人的 agent 工具箱：pi 扩展、独立插件与技能，一个仓库全收</strong><br><sub>单仓库源码真源 · 每个扩展单独发 npm · 技能只在 GitHub 备份</sub></p>
 
-不用再从十几个仓库里找某个小工具。这里是我给自己搭的一堆东西：让会话有名字的通知补丁、防止命令炸机器的守卫、把思考过程推到界面上的浮层、一堆按任务自动挑技能的小扩展，以及几十个 SKILL.md。
+<p align="center">
+<a href="https://www.npmjs.com/org/duanz"><img src="https://img.shields.io/badge/npm-%40duanz-black.svg?style=flat-square" alt="npm"></a>
+<a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-black.svg?style=flat-square" alt="license"></a>
+<a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D20-black.svg?style=flat-square" alt="Node"></a>
+<a href="https://github.com/DuanZGit/D-Hub"><img src="https://img.shields.io/badge/GitHub-DuanZGit%2FD--Hub-181717?style=flat-square&logo=github" alt="GitHub"></a>
+</p>
+
+<p align="center">
+<code>pi install npm:@duanz/pi-d-usage</code>
+</p>
+
+---
+
+## 它解决什么
+
+不用再从十几个仓库里找某个小工具。这里是我给自己搭的一堆东西：让会话有名字的扩展、防止命令炸机器的守卫、把思考过程推到界面上的浮层、顶栏的用量面板，以及几十个 SKILL.md。
 
 写这些的出发点很朴素 —— 每天用 agent 干活时遇到的具体麻烦，顺手就修了。
 
----
+## 30 秒上手
 
-## 目录
+```bash
+pi install npm:@duanz/pi-d-usage      # pi-web 顶栏用量面板
+pi install npm:@duanz/pi-d-restart    # 安全重启 pi-web
+```
 
-- [里面有什么](#里面有什么)
-- [安装](#安装)
-- [扩展 ext­ensions](#扩展-extensions)
-- [插件 plugins](#插件-plugins)
-- [技能 skills](#技能-skills)
-- [目录结构](#目录结构)
-- [License](#license)
-
----
+装完重启一次 pi-web 生效。**用哪个装哪个**，不整包搬。
 
 ## 里面有什么
 
@@ -34,14 +42,13 @@
 | **插件** `plugins/` | 独立的命令行工具 / 服务级集成 | 各自 README |
 | **技能** `skills/` | `SKILL.md` 驱动的行为指南，模型按需加载 | 复制到 `~/.pi/agent/skills/` |
 
----
-
 ## 安装
 
-每个扩展是一个独立的 npm 包，**用哪个装哪个**，不整包搬。
+每个扩展是一个独立的 npm 包：
 
 | 包 | 做什么 |
 |---|---|
+| `@duanz/pi-d-usage` | pi-web 顶栏用量面板（AGY 配额 / Pi 会话 / Magpie 渠道） |
 | `@duanz/pi-auto-name` | 会话自动命名 |
 | `@duanz/pi-d-split` | 会话按切点拆分 |
 | `@duanz/pi-d-live` | 思考与工具调用实时推到界面浮层 |
@@ -59,8 +66,6 @@ pi install npm:@duanz/pi-d-split
 pi install npm:@duanz/pi-d-restart
 ```
 
-装完重启一次 pi-web 生效。
-
 **想改源码**：
 
 ```bash
@@ -73,10 +78,8 @@ git clone https://github.com/DuanZGit/D-Hub ~/projects/D-Hub
 cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 ```
 
-> 不要用 `pi install git:...` 装这个仓库。根 `package.json` 是 private、不含扩展清单，git 方式装不进来 —— 这是故意的，避免一次性塞进十个扩展。
-> 技能也没打进任何包里：一次塞 27 个技能进上下文不划算，用到哪个拿哪个。
-
----
+> 不要用 `pi install git:...` 装这个仓库。根 `package.json` 是 private、不含扩展清单，git 方式装不进来 —— 这是故意的，避免一次性塞进十几个扩展。
+> 技能也没打进任何包里：一次塞几十个技能进上下文不划算，用到哪个拿哪个。
 
 ## 扩展 extensions
 
@@ -84,6 +87,7 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 
 | 扩展 | 解决什么 | 钩子 |
 |---|---|---|
+| [d-usage](extensions/d-usage/) | pi-web 顶栏全量用量胶囊与主题自适应弹窗：AGY 配额、Pi 会话/7 日总览、Magpie 渠道额度与预警，自带采集器 | `agent_start` / 命令 `/usage-panel` |
 | [auto-name](extensions/auto-name/) | 会话第一句话就自动命名。这样完成通知弹出来时，你能看出**是哪个会话**跑完了 | `agent_start` |
 | [pi-web-patch-keeper](extensions/pi-web-patch-keeper/) | pi-web 升级会覆盖我改过的本地补丁，这个扩展在启动时把它们重新打上，并提示重启 | 加载时 |
 | [pi-cmd-guard](extensions/pi-cmd-guard/) | 拦住会毁东西的命令：`cat .env`、裸 `env`、`systemctl restart pi-web` | `tool_call` |
@@ -94,8 +98,6 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 | [skill-trigger](extensions/skill-trigger/) | 按任务内容自动匹配技能，省掉手动挑的一步 | 会话开始 |
 | [sol-pi-stats](extensions/sol-pi-stats/) | 状态栏的 token / 上下文用量 | 状态栏 |
 | [webshare](extensions/webshare/) | 把当前会话或任意文件分享成公网临时链接，自建域名不限大小 | 命令 `/webshare` |
-
----
 
 ## 插件 plugins
 
@@ -113,8 +115,6 @@ d-restart --dry-run        # 只看会动哪些会话
 ```
 
 装好以后在 agent 里也有对应工具，不用切终端。
-
----
 
 ## 技能 skills
 
@@ -141,13 +141,12 @@ d-restart --dry-run        # 只看会动哪些会话
 | [ui-ux-pro-max](skills/ui-ux-pro-max/) · [taste](skills/taste/) | 界面设计与审美把关 |
 | [travel-photo-abstraction](skills/travel-photo-abstraction/) | 旅行照片抽象化处理 |
 
----
-
 ## 目录结构
 
 ```
 D-Hub/
 ├── extensions/          # pi 扩展，一目录一个
+│   ├── d-usage/
 │   ├── auto-name/
 │   ├── pi-cmd-guard/
 │   └── ...
@@ -156,12 +155,11 @@ D-Hub/
 ├── skills/              # SKILL.md 技能
 │   ├── ask-me/
 │   └── ...
-├── scripts/             # 生成各子包 package.json、批量发布
+├── docs/covers/         # 每个包的封面图
+├── scripts/             # 生成各子包 package.json / README / 封面，批量发布
 ├── package.json         # 仓库根（private），不是 pi 包
 └── LICENSE
 ```
-
----
 
 ## 更新
 
@@ -173,14 +171,20 @@ pi update --extensions            # 更新全部
 改完源码发版：
 
 ```bash
-node scripts/gen-packages.mjs     # 同步子包 version
+node scripts/gen-packages.mjs     # 同步子包 version 与 package.json
+python3 scripts/gen-readme.py     # 重新生成各包 README
+python3 scripts/gen-covers.py     # 重新生成封面
 node scripts/publish-all.mjs      # 发布到 npm（可只发一个：传目录名）
 ```
 
 这个仓库是**唯一真源**，npm 上的包都是从这里生成的产物。
 
----
+## 说明
+
+- 这些是我按自己的工作流做的工具，没有对外承诺的兼容性。
+- 密钥、账号和个人配置不放仓库；扩展需要凭据时从本机环境读。
+- 技能不发 npm，只在 GitHub 备份，装法是复制目录。
 
 ## License
 
-[MIT](LICENSE)
+[MIT](./LICENSE)
