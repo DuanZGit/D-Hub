@@ -117,6 +117,53 @@ def cover(slug: str, title: str, sub: str, accent_hex: str, glyph: str) -> str:
     return path
 
 
+
+HERO = ("D-Hub", "个人的 agent 工具箱 · 扩展 / 插件 / 技能", "#5eead4", "◈")
+
+
+def hero() -> str:
+    """仓库总封面：标题 + 扩展标签墙，比单个包的封面更概括。"""
+    title, sub, accent_hex, glyph = HERO
+    accent = hexrgb(accent_hex)
+    base = gradient(W, H).convert("RGBA")
+    decorate(base, accent)
+    d = ImageDraw.Draw(base)
+
+    d.rounded_rectangle([64, 96, 72, 534], radius=4, fill=accent)
+    badge(d, 96, 96, "AGENT TOOLKIT  ·  D-HUB", accent)
+
+    f_title = font(CJK_BOLD, 96)
+    d.text((96, 176), title, font=f_title, fill=(240, 244, 255))
+
+    f_sub = font(CJK_REG, 30)
+    d.text((100, 306), sub, font=f_sub, fill=(150, 162, 190))
+
+    chips = ["d-usage", "d-live", "d-split", "d-restart", "auto-name", "goal-guard", "skill-search", "webshare"]
+    f_chip = font(MONO, 20)
+    x, y = 100, 392
+    for c in chips:
+        tw = d.textlength(c, font=f_chip)
+        cw = tw + 28
+        if x + cw > 1000:
+            x, y = 100, y + 46
+        d.rounded_rectangle([x, y, x + cw, y + 36], radius=18, outline=(110, 122, 150), width=1)
+        d.text((x + 14, y + 8), c, font=f_chip, fill=(170, 182, 210))
+        x += cw + 10
+
+    f_glyph = font(MONO, 260)
+    tw = d.textlength(glyph, font=f_glyph)
+    d.text((W - 140 - tw, 200), glyph, font=f_glyph, fill=accent + (40,))
+
+    f_sig = font(MONO, 20)
+    d.text((100, 560), "github.com/DuanZGit/D-Hub", font=f_sig, fill=(96, 106, 130))
+
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, "dhub.png")
+    base.convert("RGB").save(path, "PNG", optimize=True)
+    return path
+
+
 if __name__ == "__main__":
     for slug, (t, s, a, g) in COVERS.items():
         print(cover(slug, t, s, a, g))
+    print(hero())
