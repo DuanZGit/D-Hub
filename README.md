@@ -4,6 +4,8 @@
 
 <p align="center"><strong>个人的 agent 工具箱：pi 扩展、独立插件与技能，一个仓库全收</strong><br><sub>单仓库源码真源 · 每个扩展单独发 npm · 技能只在 GitHub 备份</sub></p>
 
+<p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/d-usage.png" alt="D-Hub cover" width="880"></p>
+
 <p align="center">
 <a href="https://www.npmjs.com/org/duanz"><img src="https://img.shields.io/badge/npm-%40duanz-black.svg?style=flat-square" alt="npm"></a>
 <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-black.svg?style=flat-square" alt="license"></a>
