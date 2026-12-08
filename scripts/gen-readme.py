@@ -365,6 +365,45 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 - **双模式自愈注入**：兼容原版 `pi-web` `sw.js` 与已打中文补丁的 `sw.js`（不会干扰 `pi-web-zh` / `d-live`），并在 `pi-web` 升级覆盖产物后于下次启动自动恢复注入。
 - **12 套主题自适应**：样式全部走 `pi-web` CSS 变量（`--bg`、`--bg-panel`、`--text`、`--border`、`--accent`），支持顶栏位置（靠左 / 居中 / 中右）、标准胶囊 / 极简图标、隐藏原生右上角统计，以及移动端自适应排版。
 
+## 界面
+
+弹窗把四类用量摄在同一屏，全部自适应浅色 / 深色主题。
+
+**总览**：AGY 配额环形表盘 + 当前 Pi 会话 + 全平台今日吞吐
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-light-opt.png" alt="d-usage overview light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
+</p>
+
+**Pi 会话**：当前会话 Token / 缓存命中 / 上下文窗口，以及 7 日每日消耗堆叠柱与高消耗会话榜
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-light-opt.png" alt="d-usage session light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
+</p>
+
+**AGY 配额**：5 小时窗口与周限额明细，含重置时间与倒计时
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-light-opt.png" alt="d-usage agy light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
+</p>
+
+**Magpie 渠道**：今日调用 / 吞吐 / 缓存命中 / 平均延迟，7 日网关吞吐，按渠道的调用分布与额度池
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-light-opt.png" alt="d-usage magpie light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-dark-opt.png" alt="d-usage magpie dark" width="760">
+</p>
+
+**顶栏胶囊**：两种主题下的常驻条
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-light-opt.png" alt="d-usage pill light" width="560">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-dark-opt.png" alt="d-usage pill dark" width="560">
+</p>
+
 > 首次安装并在后台首次生成 `public/pi-web-usage-data.json` 后，重启一次 `pi-web` 服务（例如使用 `/d-restart`），让 Next.js 识别新增静态资源；之后扩展升级或重新注入无需再重启。
 
 ## 命令
@@ -404,6 +443,45 @@ d-usage embeds an adaptive usage pill and multi-tab popover directly into the `p
 - **Zero external daemon required**: Built-in pure Node collector (60s interval with cross-session lockfile coordination) atomically writes `<pi-web>/public/pi-web-usage-data.json`.
 - **Self-healing dual-mode injector**: Works on both vanilla `pi-web` `sw.js` and custom-patched `sw.js` without disturbing existing patches, and re-applies automatically after `pi-web` upgrades.
 - **Theme-native UI**: Uses `pi-web` CSS custom properties (`--bg`, `--bg-panel`, `--text`, `--border`, `--accent`), supporting bar alignment, compact badge mode, optional hiding of the native stats widget, and mobile-friendly layouts.
+
+## Screenshots
+
+The popover lays out four usage domains on one panel and follows both light and dark themes.
+
+**Overview**: AGY quota dials + the current Pi session + today's platform-wide throughput
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-light-opt.png" alt="d-usage overview light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
+</p>
+
+**Pi session**: current session tokens / cache hit rate / context window, plus a 7-day stacked bar chart and top-spend sessions
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-light-opt.png" alt="d-usage session light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
+</p>
+
+**AGY quota**: 5-hour window and weekly limit breakdown with reset times and countdowns
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-light-opt.png" alt="d-usage agy light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
+</p>
+
+**Magpie channels**: today's calls / throughput / cache hit / latency, 7-day gateway throughput, per-channel distribution and quota pool
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-light-opt.png" alt="d-usage magpie light" width="760">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-dark-opt.png" alt="d-usage magpie dark" width="760">
+</p>
+
+**Top-bar pill**: the always-on capsule in both themes
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-light-opt.png" alt="d-usage pill light" width="560">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-dark-opt.png" alt="d-usage pill dark" width="560">
+</p>
 
 > On very first install, once `public/pi-web-usage-data.json` is created for the first time, restart `pi-web` once so Next.js registers the static JSON asset. Subsequent updates and self-healing injections work without restarting.
 
