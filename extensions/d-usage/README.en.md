@@ -35,44 +35,61 @@ d-usage embeds an adaptive usage pill and multi-tab popover directly into the `p
 
 ## Screenshots
 
-The popover lays out four usage domains on one panel and follows both light and dark themes.
+The popover lays out four usage domains on one panel and follows both light and dark themes. Dark is shown by default; light versions are collapsed.
 
 **Overview**: AGY quota dials + the current Pi session + today's platform-wide throughput
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-light-opt.png" alt="d-usage overview light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
 </p>
 
 **Pi session**: current session tokens / cache hit rate / context window, plus a 7-day stacked bar chart and top-spend sessions
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-light-opt.png" alt="d-usage session light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
 </p>
 
 **AGY quota**: 5-hour window and weekly limit breakdown with reset times and countdowns
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-light-opt.png" alt="d-usage agy light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
 </p>
 
 **Magpie channels**: today's calls / throughput / cache hit / latency, 7-day gateway throughput, per-channel distribution and quota pool
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-light-opt.png" alt="d-usage magpie light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-dark-opt.png" alt="d-usage magpie dark" width="760">
 </p>
 
 **Top-bar pill**: the always-on capsule in both themes
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-light-opt.png" alt="d-usage pill light" width="560">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-dark-opt.png" alt="d-usage pill dark" width="560">
 </p>
 
-> On very first install, once `public/pi-web-usage-data.json` is created for the first time, restart `pi-web` once so Next.js registers the static JSON asset. Subsequent updates and self-healing injections work without restarting.
+<details><summary>Light theme (click to expand)</summary>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-light-opt.png" alt="d-usage overview light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-light-opt.png" alt="d-usage session light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-light-opt.png" alt="d-usage agy light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-light-opt.png" alt="d-usage magpie light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-light-opt.png" alt="d-usage pill light" width="560">
+</p>
+
+</details>
 
 ## Commands
 

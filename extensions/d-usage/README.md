@@ -35,44 +35,61 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 
 ## 界面
 
-弹窗把四类用量摄在同一屏，全部自适应浅色 / 深色主题。
+弹窗把四类用量摊在同一屏，全部自适应浅色 / 深色主题。深色为主展示，浅色版本折叠收纳。
 
 **总览**：AGY 配额环形表盘 + 当前 Pi 会话 + 全平台今日吞吐
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-light-opt.png" alt="d-usage overview light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
 </p>
 
 **Pi 会话**：当前会话 Token / 缓存命中 / 上下文窗口，以及 7 日每日消耗堆叠柱与高消耗会话榜
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-light-opt.png" alt="d-usage session light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
 </p>
 
 **AGY 配额**：5 小时窗口与周限额明细，含重置时间与倒计时
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-light-opt.png" alt="d-usage agy light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
 </p>
 
 **Magpie 渠道**：今日调用 / 吞吐 / 缓存命中 / 平均延迟，7 日网关吞吐，按渠道的调用分布与额度池
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-light-opt.png" alt="d-usage magpie light" width="760">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-dark-opt.png" alt="d-usage magpie dark" width="760">
 </p>
 
 **顶栏胶囊**：两种主题下的常驻条
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-light-opt.png" alt="d-usage pill light" width="560">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-dark-opt.png" alt="d-usage pill dark" width="560">
 </p>
 
-> 首次安装并在后台首次生成 `public/pi-web-usage-data.json` 后，重启一次 `pi-web` 服务（例如使用 `/d-restart`），让 Next.js 识别新增静态资源；之后扩展升级或重新注入无需再重启。
+<details><summary>浅色主题（点击展开）</summary>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-light-opt.png" alt="d-usage overview light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-light-opt.png" alt="d-usage session light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-light-opt.png" alt="d-usage agy light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/magpie-light-opt.png" alt="d-usage magpie light" width="760">
+</p>
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/pill-light-opt.png" alt="d-usage pill light" width="560">
+</p>
+
+</details>
 
 ## 命令
 
