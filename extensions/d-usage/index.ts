@@ -10,17 +10,173 @@
  */
 
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { collectUsage, type CollectSummary } from "./src/collector";
 import { ejectUsage, injectUsage, inspectInjectStatus } from "./src/injector";
-import { locatePiWebRoot, type PiWebPaths } from "./src/pi-web-locator";
+import { clearPiWebRootCache, locatePiWebRoot, type PiWebPaths } from "./src/pi-web-locator";
 
 // jiti 以 CJS 加载扩展，禁止使用 import.meta
 declare const __dirname: string | undefined;
 
-const COLLECT_INTERVAL_MS = 60_000;
+const WATCH_DEBOUNCE_MS = 800; // 文件事件防抖：usage.jsonl 高频写入时合并为一次采集
+const WATCH_MIN_GAP_MS = 8_000; // 两次自动采集最小间隔（文件锁 + 本函数双保险）
+const BOOTSTRAP_COOLDOWN_MS = 5 * 60_000;
+const INSPECT_COOLDOWN_MS = 5 * 60_000;
+const RUNTIME_SYMBOL = Symbol.for("duanz:pi-d-usage:runtime");
+
+interface BootResult {
+  paths: PiWebPaths | null;
+  collect: CollectSummary | null;
+  healed: boolean;
+  newlyCreatedData: boolean;
+  error?: string;
+}
+
+interface DUsageRuntime {
+  collectWatchers: FSWatcher[];
+  collectTimer: ReturnType<typeof setTimeout> | null;
+  lastCollectAt: number;
+  bootstrappedAt: number;
+  lastInspectAt: number;
+  bootInFlight: Promise<BootResult> | null;
+  lastBootResult: BootResult | null;
+  activeSessions: Set<symbol>;
+}
+
+function getRuntime(): DUsageRuntime {
+  const g = globalThis as Record<symbol, DUsageRuntime | undefined>;
+  if (!g[RUNTIME_SYMBOL]) {
+    g[RUNTIME_SYMBOL] = {
+      collectWatchers: [],
+      collectTimer: null,
+      lastCollectAt: 0,
+      bootstrappedAt: 0,
+      lastInspectAt: 0,
+      bootInFlight: null,
+      lastBootResult: null,
+      activeSessions: new Set<symbol>(),
+    };
+  }
+  return g[RUNTIME_SYMBOL];
+}
+
+function stopGlobalTimer(): void {
+  const runtime = getRuntime();
+  for (const w of runtime.collectWatchers) { try { w.close(); } catch {} }
+  runtime.collectWatchers = [];
+  if (runtime.collectTimer) {
+    clearTimeout(runtime.collectTimer);
+    runtime.collectTimer = null;
+  }
+}
+
+function scheduleCollect(): void {
+  const runtime = getRuntime();
+  if (runtime.collectTimer) clearTimeout(runtime.collectTimer);
+  runtime.collectTimer = setTimeout(() => {
+    runtime.collectTimer = null;
+    const curState = readState();
+    if (curState.disabled) { stopGlobalTimer(); return; }
+    const now = Date.now();
+    if (now - runtime.lastCollectAt < WATCH_MIN_GAP_MS) { scheduleCollect(); return; }
+    runtime.lastCollectAt = now;
+    const paths = locatePiWebRoot();
+    if (!paths) return;
+    void collectUsage(paths, { force: false }).catch(() => {});
+  }, WATCH_DEBOUNCE_MS);
+  if (typeof runtime.collectTimer.unref === "function") runtime.collectTimer.unref();
+}
+
+function ensureGlobalTimer(): void {
+  const runtime = getRuntime();
+  if (runtime.collectWatchers.length) return;
+  const state = readState();
+  if (state.disabled) return;
+  const magpieDir = process.env.MAGPIE_CONFIG_DIR ?? join(homedir(), ".config", "magpie");
+  const targets = [magpieDir, join(homedir(), ".config/magpie/routing")];
+  for (const dir of targets) {
+    if (!existsSync(dir)) continue;
+    try {
+      const w = watch(dir, (_ev, _fn) => scheduleCollect());
+      w.on("error", () => {});
+      runtime.collectWatchers.push(w);
+    } catch {}
+  }
+}
+
+async function runBootstrapGlobal(forceCollect = false): Promise<BootResult> {
+  const runtime = getRuntime();
+  const state = readState();
+  if (state.disabled) {
+    return { paths: locatePiWebRoot(), collect: null, healed: false, newlyCreatedData: false };
+  }
+
+  const now = Date.now();
+  if (!forceCollect) {
+    if (runtime.bootInFlight) return runtime.bootInFlight;
+    if (runtime.lastBootResult && now - runtime.bootstrappedAt < BOOTSTRAP_COOLDOWN_MS) {
+      return runtime.lastBootResult;
+    }
+  }
+
+  const job = (async (): Promise<BootResult> => {
+    const paths = locatePiWebRoot();
+    if (!paths) {
+      return { paths: null, collect: null, healed: false, newlyCreatedData: false };
+    }
+
+    let healed = false;
+    try {
+      const code = loadFrontendAsset();
+      const inj = injectUsage(paths, code);
+      if (inj.swMode === "failed") {
+        return {
+          paths,
+          collect: null,
+          healed: false,
+          newlyCreatedData: false,
+          error: inj.error || "sw.js 注入失败",
+        };
+      }
+      healed = inj.swUpdated || inj.htmlUpdated > 0;
+    } catch (err) {
+      return {
+        paths,
+        collect: null,
+        healed: false,
+        newlyCreatedData: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+
+    let collect: CollectSummary | null = null;
+    try {
+      collect = await collectUsage(paths, { force: forceCollect });
+    } catch {
+      // Non-fatal: collector errors shouldn't break session startup
+    }
+
+    return {
+      paths,
+      collect,
+      healed,
+      newlyCreatedData: Boolean(collect?.newlyCreated),
+    };
+  })();
+
+  if (!forceCollect) runtime.bootInFlight = job;
+  try {
+    const res = await job;
+    runtime.lastBootResult = res;
+    runtime.bootstrappedAt = Date.now();
+    if (!res.error) runtime.lastInspectAt = runtime.bootstrappedAt;
+    return res;
+  } finally {
+    if (runtime.bootInFlight === job) runtime.bootInFlight = null;
+  }
+}
 
 interface PluginState {
   disabled?: boolean;
@@ -82,95 +238,16 @@ function formatStatusReport(paths: PiWebPaths | null, state: PluginState): strin
 }
 
 export default function (pi: ExtensionAPI) {
-  let collectTimer: ReturnType<typeof setInterval> | null = null;
+  const runtime = getRuntime();
+  const sessionToken = Symbol("d-usage-session");
+  runtime.activeSessions.add(sessionToken);
+
   let notifiedBoot = false;
   let bootNote = "";
   let bootSeverity: "info" | "warning" = "info";
 
-  const stopTimer = () => {
-    if (collectTimer) {
-      clearInterval(collectTimer);
-      collectTimer = null;
-    }
-  };
-
-  const runBootstrap = async (forceCollect = false): Promise<{
-    paths: PiWebPaths | null;
-    collect: CollectSummary | null;
-    healed: boolean;
-    newlyCreatedData: boolean;
-    error?: string;
-  }> => {
-    const state = readState();
-    if (state.disabled) {
-      return { paths: locatePiWebRoot(), collect: null, healed: false, newlyCreatedData: false };
-    }
-
-    const paths = locatePiWebRoot();
-    if (!paths) {
-      return { paths: null, collect: null, healed: false, newlyCreatedData: false };
-    }
-
-    let healed = false;
-    try {
-      const code = loadFrontendAsset();
-      const inj = injectUsage(paths, code);
-      if (inj.swMode === "failed") {
-        return {
-          paths,
-          collect: null,
-          healed: false,
-          newlyCreatedData: false,
-          error: inj.error || "sw.js 注入失败",
-        };
-      }
-      healed = inj.swUpdated || inj.htmlUpdated > 0;
-    } catch (err) {
-      return {
-        paths,
-        collect: null,
-        healed: false,
-        newlyCreatedData: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
-
-    let collect: CollectSummary | null = null;
-    try {
-      collect = await collectUsage(paths, { force: forceCollect });
-    } catch {
-      // Non-fatal: collector errors shouldn't break session startup
-    }
-
-    return {
-      paths,
-      collect,
-      healed,
-      newlyCreatedData: Boolean(collect?.newlyCreated),
-    };
-  };
-
-  const ensureTimer = () => {
-    if (collectTimer) return;
-    const state = readState();
-    if (state.disabled) return;
-    collectTimer = setInterval(() => {
-      const curState = readState();
-      if (curState.disabled) {
-        stopTimer();
-        return;
-      }
-      const paths = locatePiWebRoot();
-      if (!paths) return;
-      void collectUsage(paths, { force: false }).catch(() => {});
-    }, COLLECT_INTERVAL_MS);
-    if (typeof collectTimer.unref === "function") {
-      collectTimer.unref();
-    }
-  };
-
-  // 加载时立即后台自愈 + 首轮采集 + 启动定时采集
-  void runBootstrap(false).then((res) => {
+  // 加载时立即后台自愈 + 首轮采集 + 启动进程级唯一定时采集
+  void runBootstrapGlobal(false).then((res) => {
     if (res.error) {
       bootNote = `d-usage 注入异常：${res.error}`;
       bootSeverity = "warning";
@@ -183,7 +260,12 @@ export default function (pi: ExtensionAPI) {
       bootSeverity = "info";
     }
   });
-  ensureTimer();
+  ensureGlobalTimer();
+
+  pi.on("session_start", () => {
+    runtime.activeSessions.add(sessionToken);
+    ensureGlobalTimer();
+  });
 
   pi.on("agent_start", async (_event, ctx: ExtensionContext) => {
     if (!notifiedBoot && bootNote && ctx?.hasUI) {
@@ -193,9 +275,13 @@ export default function (pi: ExtensionAPI) {
 
     const state = readState();
     if (state.disabled) return;
-    ensureTimer();
+    ensureGlobalTimer();
 
-    // 若 pi-web 刚升级覆盖了产物，在会话起步时轻量自检并重注
+    // 若 pi-web 刚升级覆盖了产物，按冷却周期自检并重注，避免高频 I/O
+    const now = Date.now();
+    if (now - runtime.lastInspectAt < INSPECT_COOLDOWN_MS) return;
+    runtime.lastInspectAt = now;
+
     const paths = locatePiWebRoot();
     if (!paths) return;
     const st = inspectInjectStatus(paths);
@@ -212,18 +298,25 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("session_shutdown", () => {
-    stopTimer();
+    runtime.activeSessions.delete(sessionToken);
+    if (runtime.activeSessions.size === 0) {
+      stopGlobalTimer();
+    }
   });
 
   pi.registerCommand("usage-panel", {
     description: "管理 pi-web 顶部用量面板：/usage-panel [status|inject|eject|refresh]",
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const sub = (args || "status").trim().toLowerCase().split(/\s+/)[0] || "status";
-      const paths = locatePiWebRoot();
 
       if (sub === "eject" || sub === "disable" || sub === "off") {
-        stopTimer();
+        stopGlobalTimer();
+        clearPiWebRootCache();
+        runtime.bootstrappedAt = 0;
+        runtime.lastInspectAt = 0;
+        runtime.lastBootResult = null;
         writeState({ disabled: true });
+        const paths = locatePiWebRoot();
         if (!paths) {
           ctx.ui.notify("未找到 pi-web 目录，已标记为禁用状态", "info");
           return;
@@ -238,7 +331,11 @@ export default function (pi: ExtensionAPI) {
 
       if (sub === "inject" || sub === "enable" || sub === "on") {
         writeState({ disabled: false });
-        ensureTimer();
+        clearPiWebRootCache();
+        runtime.bootstrappedAt = 0;
+        runtime.lastInspectAt = 0;
+        ensureGlobalTimer();
+        const paths = locatePiWebRoot();
         if (!paths) {
           ctx.ui.notify("未检测到 @agegr/pi-web 目录，无法注入（可设置 PI_WEB_DIR 环境变量）", "error");
           return;
@@ -258,6 +355,8 @@ export default function (pi: ExtensionAPI) {
       }
 
       if (sub === "refresh") {
+        clearPiWebRootCache();
+        const paths = locatePiWebRoot();
         if (!paths) {
           ctx.ui.notify("未检测到 @agegr/pi-web 目录", "error");
           return;
@@ -271,6 +370,7 @@ export default function (pi: ExtensionAPI) {
       }
 
       // default: status
+      const paths = locatePiWebRoot();
       ctx.ui.notify(formatStatusReport(paths, readState()), "info");
     },
   });

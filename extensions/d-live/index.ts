@@ -16,7 +16,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createServer, type ServerResponse } from "node:http";
-import { openSync, readSync, closeSync, statSync, existsSync } from "node:fs";
+import { openSync, readSync, closeSync, statSync, existsSync, watch } from "node:fs";
 import { join } from "node:path";
 
 const PORT = 18999;
@@ -28,7 +28,6 @@ const REWRITE_TIMEOUT = 25000; // 单次改写硬超时（段变长后模型更�
 
 // ── 判档回显：tail magpie routing jsonl，把 rule.pick（判档结果）推给对应会话的浮层条 ──
 const ROUTING_DIR = "/home/duanz/.config/magpie/routing";
-const ROUTING_TAIL_MS = 2000; // 轮询间隔
 const ROUTING_MAX_BYTES = 256 * 1024; // 每次最多读文件尾这么多，routing 行单条几十 KB 也够
 
 function todayRoutingFile(): string {
@@ -38,25 +37,23 @@ function todayRoutingFile(): string {
 }
 
 function startEffortWatcher(emitFn: (p: Record<string, unknown>) => void) {
-  let offset = 0; // 上次读到的字节位置
+  let offset = 0;
   let lastSize = -1;
-  const timer = setInterval(() => {
+  let currentFile = "";
+  let debounce: ReturnType<typeof setTimeout> | null = null;
+  function drain() {
     try {
       const file = todayRoutingFile();
+      if (file !== currentFile) { currentFile = file; offset = 0; lastSize = -1; }
       if (!existsSync(file)) return;
       const size = statSync(file).size;
       if (size === lastSize) return;
-      // 文件被截断/轮转就从头部重读
       const start = size < offset ? 0 : offset;
       const len = Math.min(size - start, ROUTING_MAX_BYTES);
       if (len <= 0) { offset = size; lastSize = size; return; }
       const buf = Buffer.alloc(len);
       const fd = openSync(file, "r");
-      try {
-        readSync(fd, buf, 0, len, start);
-      } finally {
-        closeSync(fd);
-      }
+      try { readSync(fd, buf, 0, len, start); } finally { closeSync(fd); }
       offset = start + len;
       lastSize = size;
       for (const line of buf.toString("utf8").split("\n")) {
@@ -68,18 +65,21 @@ function startEffortWatcher(emitFn: (p: Record<string, unknown>) => void) {
           if (!pick || typeof pick !== "string") continue;
           const sid = String(rec.session || "");
           if (!sid) continue;
-          emitFn({
-            kind: "effort",
-            sid,
-            pick,
-            sent: rec.effort || "",
-            degraded: Boolean(rule.classified && rule.classified.degraded) || /DEGRADED/.test(line),
-          });
+          emitFn({ kind: "effort", sid, pick, sent: rec.effort || "", degraded: Boolean(rule.classified && rule.classified.degraded) || /DEGRADED/.test(line) });
         } catch {}
       }
     } catch {}
-  }, ROUTING_TAIL_MS);
-  if (typeof timer.unref === "function") timer.unref();
+  }
+  function schedule() {
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(() => { debounce = null; drain(); }, 120);
+    if (typeof debounce.unref === "function") debounce.unref();
+  }
+  try {
+    const w = watch(ROUTING_DIR, (_ev, _fn) => schedule());
+    w.on("error", () => {});
+  } catch {}
+  schedule();
 }
 
 const SYS = `把下面这段思考，改写成给用户看的进度解说：正在做什么、为什么这么做、做完会怎样。

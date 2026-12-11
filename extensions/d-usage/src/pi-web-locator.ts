@@ -10,7 +10,33 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
+
+const CACHE_SYMBOL = Symbol.for("duanz:pi-d-usage:locator-cache");
+const CACHE_HIT_TTL_MS = 5 * 60_000;
+const CACHE_MISS_TTL_MS = 60_000;
+
+interface LocatorCacheEntry {
+  key: string;
+  expiresAt: number;
+  paths: PiWebPaths | null;
+}
+
+function getLocatorCache(): LocatorCacheEntry | null {
+  const g = globalThis as Record<symbol, LocatorCacheEntry | undefined>;
+  return g[CACHE_SYMBOL] ?? null;
+}
+
+function setLocatorCache(entry: LocatorCacheEntry | null): void {
+  const g = globalThis as Record<symbol, LocatorCacheEntry | undefined>;
+  if (entry) g[CACHE_SYMBOL] = entry;
+  else delete g[CACHE_SYMBOL];
+}
+
+/** Clear cached `@agegr/pi-web` path lookup (used after install/inject/eject state changes). */
+export function clearPiWebRootCache(): void {
+  setLocatorCache(null);
+}
 
 export interface PiWebPaths {
   rootDir: string;
@@ -46,90 +72,125 @@ function walkUpToPiWebRoot(startPath: string): string | null {
   return null;
 }
 
-function resolveWhichPiWeb(): string | null {
-  for (const binName of ["pi-web", "pi-web-server"]) {
-    try {
-      const out = execFileSync("which", [binName], {
-        encoding: "utf8",
-        timeout: 2000,
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-      if (!out) continue;
-      const real = realpathSync(out.split("\n")[0].trim());
-      const root = walkUpToPiWebRoot(dirname(real));
-      if (root) return root;
-    } catch {
-      // Ignore missing binary
-    }
-  }
-  return null;
+function buildPiWebPaths(dir: string): PiWebPaths {
+  const rootDir = resolve(dir);
+  const publicDir = join(rootDir, "public");
+  return {
+    rootDir,
+    publicDir,
+    swPath: join(publicDir, "sw.js"),
+    dataJsonPath: join(publicDir, "pi-web-usage-data.json"),
+    appHtmlPath: join(rootDir, ".next", "server", "app", "index.html"),
+    routeCacheDir: join(rootDir, ".next", "server", "route-cache"),
+  };
 }
 
-function resolveNpmGlobalRoots(): string[] {
-  const roots: string[] = [];
-  const home = homedir();
-  const staticCandidates = [
-    join(home, ".npm-global", "lib", "node_modules", "@agegr", "pi-web"),
-    join(home, ".local", "share", "pnpm", "global", "5", "node_modules", "@agegr", "pi-web"),
-    join(home, ".bun", "install", "global", "node_modules", "@agegr", "pi-web"),
-    "/usr/local/lib/node_modules/@agegr/pi-web",
-    "/usr/lib/node_modules/@agegr/pi-web",
-  ];
-  for (const c of staticCandidates) roots.push(c);
+/** Pure-JS scan of `PATH` executables for `pi-web` / `pi-web-server` without spawning `which`. */
+function* iterPathPiWebCandidates(): Generator<string | null> {
+  const rawPath = process.env.PATH;
+  if (!rawPath) return;
+  const binNames = process.platform === "win32"
+    ? ["pi-web.cmd", "pi-web.exe", "pi-web", "pi-web-server.cmd", "pi-web-server.exe", "pi-web-server"]
+    : ["pi-web", "pi-web-server"];
+  const seenDirs = new Set<string>();
+  for (const dir of rawPath.split(delimiter)) {
+    if (!dir || seenDirs.has(dir)) continue;
+    seenDirs.add(dir);
+    for (const binName of binNames) {
+      const binPath = join(dir, binName);
+      if (!existsSync(binPath)) continue;
+      try {
+        const real = realpathSync(binPath);
+        yield walkUpToPiWebRoot(dirname(real));
+      } catch {
+        // Ignore dangling symlink or unreadable path entry
+      }
+    }
+  }
+}
 
+function* iterStaticNpmGlobalRoots(): Generator<string> {
+  const home = homedir();
+  yield join(home, ".npm-global", "lib", "node_modules", "@agegr", "pi-web");
+  yield join(home, ".local", "share", "pnpm", "global", "5", "node_modules", "@agegr", "pi-web");
+  yield join(home, ".bun", "install", "global", "node_modules", "@agegr", "pi-web");
+  yield "/usr/local/lib/node_modules/@agegr/pi-web";
+  yield "/usr/lib/node_modules/@agegr/pi-web";
+}
+
+function resolveNpmGlobalRootFallback(): string | null {
   try {
     const npmRoot = execFileSync("npm", ["root", "-g"], {
       encoding: "utf8",
       timeout: 3000,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    if (npmRoot) roots.unshift(join(npmRoot, "@agegr", "pi-web"));
+    return npmRoot ? join(npmRoot, "@agegr", "pi-web") : null;
   } catch {
-    // npm may not be in PATH
+    return null;
   }
-  return roots;
 }
 
-/** Auto-detect the installed `@agegr/pi-web` root directory. */
+/** Lazy short-circuiting auto-detection of the installed `@agegr/pi-web` root directory with 5min cache. */
 export function locatePiWebRoot(explicitDir?: string): PiWebPaths | null {
-  const candidates: (string | null | undefined)[] = [
-    explicitDir,
-    process.env.PI_WEB_DIR,
-    process.env.PI_WEB_ROOT,
-  ];
-
-  // Check if running directly inside a pi-web Node process
-  if (process.argv[1]) {
-    candidates.push(walkUpToPiWebRoot(dirname(process.argv[1])));
+  const cacheKey = `${explicitDir ?? ""}|${process.env.PI_WEB_DIR ?? ""}|${process.env.PI_WEB_ROOT ?? ""}`;
+  const now = Date.now();
+  const cached = getLocatorCache();
+  if (
+    cached &&
+    cached.key === cacheKey &&
+    now < cached.expiresAt &&
+    (!cached.paths || existsSync(cached.paths.swPath))
+  ) {
+    return cached.paths;
   }
-  candidates.push(walkUpToPiWebRoot(process.cwd()));
+
+  const pick = (cand: string | null | undefined): PiWebPaths | null => {
+    if (!isValidPiWebRoot(cand)) return null;
+    const paths = buildPiWebPaths(cand);
+    setLocatorCache({ key: cacheKey, expiresAt: now + CACHE_HIT_TTL_MS, paths });
+    return paths;
+  };
+
+  // Tier 1: explicit args, env vars, argv[1], cwd, Node module resolution (zero subprocess)
+  for (const cand of [explicitDir, process.env.PI_WEB_DIR, process.env.PI_WEB_ROOT]) {
+    const hit = pick(cand);
+    if (hit) return hit;
+  }
+  if (process.argv[1]) {
+    const hit = pick(walkUpToPiWebRoot(dirname(process.argv[1])));
+    if (hit) return hit;
+  }
+  const cwdHit = pick(walkUpToPiWebRoot(process.cwd()));
+  if (cwdHit) return cwdHit;
 
   try {
     if (typeof require === "function") {
       const resolvedPkg = require.resolve("@agegr/pi-web/package.json");
-      candidates.push(dirname(resolvedPkg));
+      const reqHit = pick(dirname(resolvedPkg));
+      if (reqHit) return reqHit;
     }
   } catch {
     // Not in local Node module resolution path
   }
 
-  candidates.push(resolveWhichPiWeb());
-  for (const g of resolveNpmGlobalRoots()) candidates.push(g);
-
-  for (const cand of candidates) {
-    if (isValidPiWebRoot(cand)) {
-      const rootDir = resolve(cand);
-      const publicDir = join(rootDir, "public");
-      return {
-        rootDir,
-        publicDir,
-        swPath: join(publicDir, "sw.js"),
-        dataJsonPath: join(publicDir, "pi-web-usage-data.json"),
-        appHtmlPath: join(rootDir, ".next", "server", "app", "index.html"),
-        routeCacheDir: join(rootDir, ".next", "server", "route-cache"),
-      };
-    }
+  // Tier 2: pure-JS PATH binary lookup + realpath walk (replaces execFileSync("which"))
+  for (const cand of iterPathPiWebCandidates()) {
+    const hit = pick(cand);
+    if (hit) return hit;
   }
+
+  // Tier 3: known global install roots before any subprocess
+  for (const cand of iterStaticNpmGlobalRoots()) {
+    const hit = pick(cand);
+    if (hit) return hit;
+  }
+
+  // Tier 4: last-resort fallback to `npm root -g` only when all static/PATH tiers missed
+  const npmHit = pick(resolveNpmGlobalRootFallback());
+  if (npmHit) return npmHit;
+
+  setLocatorCache({ key: cacheKey, expiresAt: now + CACHE_MISS_TTL_MS, paths: null });
   return null;
 }
 
