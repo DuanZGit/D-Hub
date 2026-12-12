@@ -109,6 +109,49 @@ function fixDanglingToolCall(sessionFile) {
   }
 }
 
+// 找出某个父会话派生的子代理会话文件（读每个 jsonl 首行 header 判断 parentSession）。
+// 子代理的驱动者是父会话里的 Agent 工具调用：重启会把它掐断，而它的会话文件尾部
+// 可能留下未闭合的 toolCall。这里只用于补中断保护，不会把子代理当成独立任务续跑。
+function findChildSessionFiles(parentSessionFile, maxAgeMs = 30 * 60 * 1000) {
+  if (!parentSessionFile) return [];
+  const root = path.join(HOME, ".pi/agent/sessions");
+  const found = [];
+  const now = Date.now();
+  let dirs = [];
+  try {
+    dirs = fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => path.join(root, d.name));
+  } catch {
+    return found;
+  }
+  for (const dir of dirs) {
+    let files = [];
+    try {
+      files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"));
+    } catch {
+      continue;
+    }
+    for (const f of files) {
+      const p = path.join(dir, f);
+      try {
+        const st = fs.statSync(p);
+        // 只关心刚被写过的文件：历史子代理的 toolCall 早都闭合了
+        if (now - st.mtimeMs > maxAgeMs) continue;
+        const fd = fs.openSync(p, "r");
+        const buf = Buffer.alloc(8192);
+        const n = fs.readSync(fd, buf, 0, buf.length, 0);
+        fs.closeSync(fd);
+        const firstLine = buf.subarray(0, n).toString("utf8").split("\n")[0];
+        const header = JSON.parse(firstLine);
+        if (header?.parentSession === parentSessionFile) found.push(p);
+      } catch {}
+    }
+  }
+  return found;
+}
+
 // 下发指令前先探活这个会话的 agent 入口，确认重启后已经能响应。
 async function probeSession(base, id, timeoutMs = 2000) {
   try {
@@ -165,10 +208,12 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
   const activeSessions = [];
 
   // 1. 清点正在执行的会话
+  let subagentParentIds = [];
   try {
     const res = await fetch(`${base}/api/agent/running`, { signal: AbortSignal.timeout(3000) });
     if (res.ok) {
-      const { runningSessionIds = [] } = await res.json();
+      const { runningSessionIds = [], subagentsActiveSessionIds = [] } = await res.json();
+      subagentParentIds = subagentsActiveSessionIds || [];
       for (const id of runningSessionIds) {
         try {
           const sRes = await fetch(`${base}/api/agent/${id}?systemPrompt=0`, { signal: AbortSignal.timeout(2000) });
@@ -189,6 +234,27 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
     }
   } catch (err) {
     log(`扫描运行中会话出错 (可能服务已断开): ${describeFetchError(err)}`);
+  }
+
+  // 1b. 兜底：挂着活跃子代理的父会话即使 isPromptRunning 读不到/为 false 也必须纳入，
+  //     否则重启后父会话与子代理一起失联。subagentsActiveSessionIds 是 pi-web 专门给的信号。
+  const knownIds = new Set(activeSessions.map((s) => s.id));
+  for (const id of subagentParentIds) {
+    if (knownIds.has(id)) {
+      const existing = activeSessions.find((s) => s.id === id);
+      if (existing) existing.hasActiveSubagent = true;
+      continue;
+    }
+    let sessionFile;
+    try {
+      const sRes = await fetch(`${base}/api/agent/${id}?systemPrompt=0`, { signal: AbortSignal.timeout(2000) });
+      if (sRes.ok) sessionFile = (await sRes.json()).state?.sessionFile;
+    } catch (err) {
+      log(`兜底读取子代理父会话 ${id.slice(0, 8)} 失败: ${describeFetchError(err)}`);
+    }
+    activeSessions.push({ id, sessionFile, isCaller: id === callerSessionId, hasActiveSubagent: true });
+    knownIds.add(id);
+    log(`兜底纳入子代理父会话 ${id.slice(0, 8)}${sessionFile ? "" : "（未取到 sessionFile，跳过文件修复）"}`);
   }
 
   log(`共扫描到 ${activeSessions.length} 个正在忙碌的会话: ${activeSessions.map((s) => s.id.slice(0, 8)).join(", ") || "无"}`);
@@ -251,6 +317,16 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
     log(`正在恢复会话 ${s.id} (caller: ${s.isCaller})...`);
     if (s.sessionFile) fixDanglingToolCall(s.sessionFile);
 
+    // 子代理会话：不续跑（它的驱动者是父会话里已中断的 Agent 工具调用），
+    // 但要给它的会话文件补一条中断 toolResult，避免之后在 UI 里打开就 400。
+    if (s.hasActiveSubagent && s.sessionFile) {
+      const children = findChildSessionFiles(s.sessionFile);
+      for (const child of children) fixDanglingToolCall(child);
+      if (children.length > 0) {
+        log(`子代理父会话 ${s.id.slice(0, 8)}: 已检查 ${children.length} 个子代理会话文件（只补中断保护，不续跑）`);
+      }
+    }
+
     // 下发前探活：会话还没被 agent runtime 接管时先等，避免 POST 撞在冷启动的空窗上。
     let probe = await probeSession(base, s.id);
     for (let i = 0; !probe.ok && i < 10; i++) {
@@ -302,6 +378,10 @@ async function main() {
     const res = await fetch(`http://127.0.0.1:${port}/api/agent/running`);
     const data = await res.json();
     console.log(`[Dry-Run] 活跃会话数: ${data.runningSessionIds?.length || 0}`);
+    const subParents = data.subagentsActiveSessionIds || [];
+    console.log(
+      `[Dry-Run] 挂着活跃子代理的父会话: ${subParents.map((i) => i.slice(0, 8)).join(", ") || "无"}`,
+    );
     process.exit(0);
   }
 

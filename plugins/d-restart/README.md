@@ -25,13 +25,13 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 
 ## 它做了什么
 
-1. 调 pi-web 本地 API 列出所有正在跑任务的会话（`/api/agent/running`）
+1. 调 pi-web 本地 API 列出所有正在跑任务的会话（`/api/agent/running`）；同时读 `subagentsActiveSessionIds`，把挂着活跃子代理的父会话兜底纳入（这类会话的 `isPromptRunning` 可能读不到）
 2. 把会话清单写进快照文件
 3. 等几秒，让触发重启的那个回复先落到磁盘
 4. 重启服务
 5. 轮询端口直到服务真的起来
-6. 给每个会话发一条「继续」指令，让它自己往下跑
-7. 补回被打断的 `toolCall`（补一条 `isError` 的 `toolResult`），避免重放时模型报 400
+6. 给每个会话发一条「继续」指令，让它自己往下跑。子代理不单独续跑——它的驱动者是父会话里那个已被打断的 Agent 工具调用
+7. 补回被打断的 `toolCall`（补一条 `isError` 的 `toolResult`），父会话和刚中断的子代理会话文件都会修，避免重放时模型报 400
 
 守护进程用 `systemd-run --user` 派发到独立 unit，否则重启 pi-web 会把它自己一起掐死。
 

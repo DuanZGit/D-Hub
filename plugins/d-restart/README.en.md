@@ -25,13 +25,13 @@ d-restart turns that into a lossless handoff: **snapshot before, resume after**.
 
 ## What it does
 
-1. Lists sessions currently running a task through pi-web's local API (`/api/agent/running`)
+1. Lists sessions currently running a task through pi-web's local API (`/api/agent/running`); also reads `subagentsActiveSessionIds` to force-include parent sessions with live subagents, whose `isPromptRunning` may be unreadable
 2. Writes the list into a snapshot file
 3. Waits a few seconds so the reply that triggered the restart lands on disk
 4. Restarts the service
 5. Polls the port until it is actually up
-6. Sends each session a "continue" instruction so it keeps going
-7. Repairs interrupted `toolCall`s (adds an `isError` `toolResult`) so replay does not 400
+6. Sends each session a "continue" instruction so it keeps going. Subagents are not resumed on their own — their driver is the now-interrupted Agent tool call in the parent session
+7. Repairs interrupted `toolCall`s (adds an `isError` `toolResult`), for both parent sessions and the subagent session files killed by the restart, so replay does not 400
 
 The supervisor is dispatched with `systemd-run --user` into its own unit; otherwise restarting pi-web would kill it too.
 
