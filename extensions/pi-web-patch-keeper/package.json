@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-pi-web-patch-keeper",
-  "version": "1.0.1",
-  "description": "pi-web 升级会覆盖本地补丁，这个扩展在启动时把它们重新打上",
+  "version": "1.0.2",
+  "description": "Local pi-web patches survive upgrades: this extension replays them automatically on load, idempotently",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

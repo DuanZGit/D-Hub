@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-skill-search",
-  "version": "1.0.1",
-  "description": "按需检索本机全部技能，返回该用哪个和 SKILL.md 路径",
+  "version": "1.0.2",
+  "description": "On-demand lookup over all local skills — returns which skill fits and its SKILL.md path, without loading the whole catalog",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-sol-pi-stats",
-  "version": "1.0.1",
-  "description": "状态栏常驻 token / 上下文用量，另有 /sol 明细",
+  "version": "1.0.2",
+  "description": "Token and context usage always visible in the status bar, with a /sol breakdown on demand — event-driven, no timers",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

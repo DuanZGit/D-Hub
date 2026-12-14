@@ -1,10 +1,10 @@
 # webshare
 
-<p align="center"><a href="./README.en.md">English</a> | <strong>中文</strong></p>
+<p align="center"><a href="./README.zh-CN.md">中文</a> | <strong>English</strong></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/webshare.png" alt="webshare cover" width="880"></p>
 
-<p align="center"><strong>把当前会话或任意文件，变成公网临时链接</strong><br><sub>自建域名 · 不限大小 · 会话转可读 HTML</sub></p>
+<p align="center"><strong>Turn the current session or any file into a public temporary link</strong><br><sub>Self-hosted domain · no size limit · session rendered as readable HTML</sub></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@duanz/pi-webshare"><img src="https://img.shields.io/npm/v/@duanz%2Fpi-webshare.svg?style=flat-square" alt="npm"></a>
@@ -17,32 +17,32 @@
 <code>pi install npm:@duanz/pi-webshare</code>
 </p>
 
-## 它解决什么
+## Why
 
-内置的 `/share` 走 GitHub gist / Radius，本机没装 `gh` CLI 就用不了；分享大文件也不稳。
+The built-in `/share` goes through a GitHub gist / Radius and is unusable without `gh` CLI, and it struggles with large files.
 
-webshare 走自建的 `share.duanz.xin`：不限文件大小，会话 JSONL 会转成一份可读的深色 HTML（工具调用可以展开），图片 / PDF / 压缩包原样分享。
+webshare uses a self-hosted `share.duanz.xin`: no file-size limit, and a session JSONL is rendered as readable dark HTML (tool calls can be expanded). Images, PDFs and archives are shared as-is.
 
-## 用法
+## Usage
 
 ```
-/webshare                 # 分享当前会话（JSONL → 可读 HTML，工具调用可展开）
-/webshare <文件路径>      # 原样分享任意文件（图片/PDF/压缩包等）
-/webshare --list          # 列出所有还没删的分享
-/webshare --rm <token>    # 删掉某个分享（token 或完整链接都行）
+/webshare                 # share the current session (JSONL → readable HTML, collapsible tool calls)
+/webshare <path>          # share any file as-is (images, PDFs, archives)
+/webshare --list          # list live shares
+/webshare --rm <token>    # remove a share (token or full URL)
 ```
 
-`/pshare` 是同名别名。
+`/pshare` is an alias.
 
-## 依赖
+## Requirements
 
-- 本机已装好 `~/.pi/agent/bin/share` 脚本
-- `share.duanz.xin` 的公网入口已配置
+- `~/.pi/agent/bin/share` installed locally
+- The public entry for `share.duanz.xin` configured
 
-## 限制
+## Limits
 
-- 分享链接谁拿到都能看，删掉才失效（`--rm`）
-- 分享内容不经过 npm / GitHub，全部落在自建服务上
+- Anyone holding the link can read the share; it stays alive until removed (`--rm`)
+- Nothing goes through npm / GitHub — everything lands on the self-hosted service
 
 ## License
 

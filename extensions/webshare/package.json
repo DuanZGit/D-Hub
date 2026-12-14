@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-webshare",
-  "version": "1.0.0",
-  "description": "把当前会话/文件分享成公网临时链接（自建域名，不限大小），/webshare",
+  "version": "1.0.1",
+  "description": "Turn the current session or any file into a public temporary link on your own domain, no size limit",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

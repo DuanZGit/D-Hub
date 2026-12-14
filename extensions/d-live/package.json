@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-d-live",
-  "version": "1.1.14",
-  "description": "把模型思考与工具调用实时改写成内心独白，推到 pi-web 界面顶部浮层",
+  "version": "1.1.15",
+  "description": "Rewrites the model's thinking and tool calls into plain-language narration, streamed to a floating strip in pi-web",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-goal-guard",
-  "version": "1.0.1",
-  "description": "用 /goal 把本次目标钉进系统提示，防止聊着聊着跑题",
+  "version": "1.0.2",
+  "description": "Pin this session's goal into every system prompt with /goal, so long sessions stop drifting off-topic",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-auto-name",
-  "version": "1.0.3",
-  "description": "会话消息涨到阈值就自动重新生成标题，完成通知一眼看出是哪个会话",
+  "version": "1.0.4",
+  "description": "Auto-titles your pi sessions: instant title from the first message, refined periodically, manual renames never overwritten",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

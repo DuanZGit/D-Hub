@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成 D-Hub 每个包的中英文 README（README.md / README.en.md）。
+"""生成 D-Hub 每个包的中英文 README：README.md = English（npm 默认展示），README.zh-CN.md = 中文。
 
 单一真源：改这里再跑 `python3 scripts/gen-readme.py`。
 包级元数据（description / version / pi.image）由 scripts/gen-packages.mjs 负责。
@@ -14,7 +14,7 @@ REPO = "https://github.com/DuanZGit/D-Hub"
 
 
 def head(slug: str, zh: bool, tagline: str, sub: str) -> str:
-    lang = '<p align="center"><a href="./README.en.md">English</a> | <strong>中文</strong></p>' if zh else '<p align="center"><strong>English</strong> | <a href="./README.md">中文</a></p>'
+    lang = '<p align="center"><a href="./README.zh-CN.md">中文</a> | <strong>English</strong></p>' if not zh else '<p align="center"><strong>中文</strong> | <a href="./README.md">English</a></p>'
     badges = "\n".join(
         [
             f'<a href="https://www.npmjs.com/package/@duanz/pi-{slug}"><img src="https://img.shields.io/npm/v/@duanz%2Fpi-{slug}.svg?style=flat-square" alt="npm"></a>',
@@ -1095,13 +1095,13 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 
 ## 它做了什么
 
-1. 调 pi-web 本地 API 列出所有正在跑任务的会话（`/api/agent/running`）
+1. 调 pi-web 本地 API 列出所有正在跑任务的会话（`/api/agent/running`）；同时读 `subagentsActiveSessionIds`，把挂着活跃子代理的父会话兜底纳入（这类会话的 `isPromptRunning` 可能读不到）
 2. 把会话清单写进快照文件
 3. 等几秒，让触发重启的那个回复先落到磁盘
 4. 重启服务
 5. 轮询端口直到服务真的起来
-6. 给每个会话发一条「继续」指令，让它自己往下跑
-7. 补回被打断的 `toolCall`（补一条 `isError` 的 `toolResult`），避免重放时模型报 400
+6. 给每个会话发一条「继续」指令，让它自己往下跑。子代理不单独续跑——它的驱动者是父会话里那个已被打断的 Agent 工具调用
+7. 补回被打断的 `toolCall`（补一条 `isError` 的 `toolResult`），父会话和刚中断的子代理会话文件都会修，避免重放时模型报 400
 
 守护进程用 `systemd-run --user` 派发到独立 unit，否则重启 pi-web 会把它自己一起掐死。
 
@@ -1170,13 +1170,13 @@ d-restart turns that into a lossless handoff: **snapshot before, resume after**.
 
 ## What it does
 
-1. Lists sessions currently running a task through pi-web's local API (`/api/agent/running`)
+1. Lists sessions currently running a task through pi-web's local API (`/api/agent/running`); also reads `subagentsActiveSessionIds` to force-include parent sessions with live subagents, whose `isPromptRunning` may be unreadable
 2. Writes the list into a snapshot file
 3. Waits a few seconds so the reply that triggered the restart lands on disk
 4. Restarts the service
 5. Polls the port until it is actually up
-6. Sends each session a "continue" instruction so it keeps going
-7. Repairs interrupted `toolCall`s (adds an `isError` `toolResult`) so replay does not 400
+6. Sends each session a "continue" instruction so it keeps going. Subagents are not resumed on their own — their driver is the now-interrupted Agent tool call in the parent session
+7. Repairs interrupted `toolCall`s (adds an `isError` `toolResult`), for both parent sessions and the subagent session files killed by the restart, so replay does not 400
 
 The supervisor is dispatched with `systemd-run --user` into its own unit; otherwise restarting pi-web would kill it too.
 
@@ -1323,7 +1323,7 @@ if __name__ == "__main__":
         for lang in ("zh", "en"):
             d = spec[lang]
             text = head(slug, lang == "zh", d["tagline"], d["sub"]) + d["body"] + FOOT
-            name = "README.md" if lang == "zh" else "README.en.md"
+            name = "README.zh-CN.md" if lang == "zh" else "README.md"
             path = os.path.join(ROOT, META[slug], name)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text.lstrip("\n"))

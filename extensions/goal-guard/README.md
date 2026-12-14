@@ -1,10 +1,10 @@
 # goal-guard
 
-<p align="center"><a href="./README.en.md">English</a> | <strong>中文</strong></p>
+<p align="center"><a href="./README.zh-CN.md">中文</a> | <strong>English</strong></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/goal-guard.png" alt="goal-guard cover" width="880"></p>
 
-<p align="center"><strong>把本次要达成的事钉进系统提示，长会话不跑偏</strong><br><sub>一行目标 · 两条守则 · 只占几十个 token</sub></p>
+<p align="center"><strong>Pins the goal of this session into every system prompt</strong><br><sub>One line of goal · two rules · a few dozen tokens</sub></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@duanz/pi-goal-guard"><img src="https://img.shields.io/npm/v/@duanz%2Fpi-goal-guard.svg?style=flat-square" alt="npm"></a>
@@ -17,45 +17,45 @@
 <code>pi install npm:@duanz/pi-goal-guard</code>
 </p>
 
-## 它解决什么
+## Why
 
-长会话最大的问题是目标自己蒸发。用户因为一个小问题提了个修改，助手埋头做完，原始目标就没了，全程没人提醒。
+The main failure of a long session is that the goal evaporates. The user asks for a small fix, the assistant dives in, and the original objective is silently gone with nobody noticing.
 
-写进 `AGENTS.md` 也不够：那段文字在长上下文里会被稀释，而且它说的是「记得回顾目标」这种抽象要求。
+Putting it in `AGENTS.md` is not enough: that text gets diluted in a long context, and it only says "remember to revisit the goal" — an abstraction.
 
-goal-guard 把**这一次要达成什么**钉进每一轮的系统提示。目标只有一行，加上两条守则，总共几十个 token，换来的是每轮都被看见。
+goal-guard pins **what this session must achieve** into the system prompt of every turn. One line of goal plus two rules, a few dozen tokens, seen every turn.
 
-## 用法
+## Usage
 
 ```
-/goal 把登录流程改成邮箱验证码       # 设置（后面的话就是目标）
-/goal                                # 查看当前目标
-/goal clear                          # 清除（也接受「清除」）
+/goal Migrate the login flow to email codes   # set (rest of the line is the goal)
+/goal                                        # show current goal
+/goal clear                                  # clear
 ```
 
-自动化场景可以用环境变量给初始值：
+For automation, seed it from the environment:
 
 ```bash
-GOAL="把 d-reach 的额度计数改成按天" pi
+GOAL="Make d-reach quota counting daily" pi
 ```
 
-## 原理
+## How
 
 ```ts
 pi.on("before_agent_start", (event) => goal ? {
-  systemPrompt: `${event.systemPrompt}\n\n## 本会话目标\n${goal}\n\n${RULE}`,
+  systemPrompt: `${event.systemPrompt}\n\n## Session goal\n${goal}\n\n${RULE}`,
 } : undefined);
 ```
 
-注入的守则两条：
+The two injected rules:
 
-1. 新请求若偏离目标，先用一句话确认再动手（「这偏离了 X：插队做，还是先记成待办？」）
-2. 每完成一段工作，回头看一眼目标，说清「离目标还差什么」
+1. If a new request drifts from the goal, confirm in one sentence before acting ("this diverges from X: do it now, or record it as a todo?")
+2. After each chunk of work, look back at the goal and state what is still missing
 
-## 限制
+## Limits
 
-- 目标保存在扩展的进程内变量里，pi 重启后需要重新 `/goal`；想持久化就用 `GOAL` 环境变量。
-- 它只负责「让目标每轮可见」，不负责判定目标是否完成。
+- The goal lives in a process variable; after a pi restart you must set it again unless you use `GOAL`.
+- It makes the goal visible every turn; it does not judge whether the goal is met.
 
 ## License
 

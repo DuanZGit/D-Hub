@@ -1,8 +1,8 @@
 # D-Hub
 
-<p align="center"><a href="./README.en.md">English</a> | <strong>中文</strong></p>
+<p align="center"><a href="./README.zh-CN.md">中文</a> | <strong>English</strong></p>
 
-<p align="center"><strong>个人的 agent 工具箱：pi 扩展、独立插件与技能，一个仓库全收</strong><br><sub>单仓库源码真源 · 每个扩展单独发 npm · 技能只在 GitHub 备份</sub></p>
+<p align="center"><strong>A personal agent toolkit: pi extensions, standalone plugins and skills, in one repo</strong><br><sub>Single source of truth · each extension ships as its own npm package · skills are backed up on GitHub only</sub></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/dhub.png" alt="D-Hub cover" width="880"></p>
 
@@ -19,173 +19,173 @@
 
 ---
 
-## 它解决什么
+## What this solves
 
-不用再从十几个仓库里找某个小工具。这里是我给自己搭的一堆东西：让会话有名字的扩展、防止命令炸机器的守卫、把思考过程推到界面上的浮层、顶栏的用量面板，以及几十个 SKILL.md。
+Stop hunting through a dozen repos for one small tool. This is the collection I built for myself: an extension that names your sessions, a guard that keeps destructive commands from running, a floating layer that narrates the agent's thinking, a top-bar usage panel, and dozens of `SKILL.md` files.
 
-写这些的出发点很朴素 —— 每天用 agent 干活时遇到的具体麻烦，顺手就修了。
+These started from something simple — a concrete annoyance while working with an agent every day, fixed on the spot.
 
-## 30 秒上手
+## 30-second start
 
 ```bash
-pi install npm:@duanz/pi-d-usage      # pi-web 顶栏用量面板
-pi install npm:@duanz/pi-d-restart    # 安全重启 pi-web
+pi install npm:@duanz/pi-d-usage      # pi-web top-bar usage panel
+pi install npm:@duanz/pi-d-restart    # safe pi-web restart
 ```
 
-装完重启一次 pi-web 生效。**用哪个装哪个**，不整包搬。
+Restart pi-web once after installing. **Install only what you need** — no all-in-one bundle.
 
-## 里面有什么
+## What's inside
 
-三类东西，按「怎么用」分开：
+Three kinds of things, split by how they load:
 
-| 类型 | 是什么 | 怎么生效 |
+| Kind | What it is | How it activates |
 |---|---|---|
-| **扩展** `extensions/` | 跑在 pi 进程里的 TypeScript 扩展，挂钩子、注册工具、加命令 | 装成 pi 包，或放进 `~/.pi/agent/extensions/` |
-| **插件** `plugins/` | 独立的命令行工具 / 服务级集成 | 各自 README |
-| **技能** `skills/` | `SKILL.md` 驱动的行为指南，模型按需加载 | 复制到 `~/.pi/agent/skills/` |
+| **Extensions** `extensions/` | TypeScript extensions running inside the pi process: hooks, tools, commands | Install as a pi package, or drop into `~/.pi/agent/extensions/` |
+| **Plugins** `plugins/` | Standalone CLI tools / service-level integrations | See each README |
+| **Skills** `skills/` | Behavior guides driven by `SKILL.md`, loaded on demand by the model | Copy into `~/.pi/agent/skills/` |
 
-## 安装
+## Install
 
-每个扩展是一个独立的 npm 包：
+Each extension is its own npm package:
 
-| 包 | 做什么 |
+| Package | What it does |
 |---|---|
-| `@duanz/pi-d-usage` | pi-web 顶栏用量面板（AGY 配额 / Pi 会话 / Magpie 渠道） |
-| `@duanz/pi-auto-name` | 会话自动命名 |
-| `@duanz/pi-d-split` | 会话按切点拆分 |
-| `@duanz/pi-d-live` | 思考与工具调用实时推到界面浮层 |
-| `@duanz/pi-pi-cmd-guard` | 拦住危险命令 |
-| `@duanz/pi-pi-web-patch-keeper` | 升级后重打本地补丁 |
-| `@duanz/pi-skill-search` | 检索本机全部技能 |
-| `@duanz/pi-skill-trigger` | 按任务自动匹配技能 |
-| `@duanz/pi-goal-guard` | `/goal` 把目标钉进系统提示 |
-| `@duanz/pi-sol-pi-stats` | 状态栏 token / 上下文用量 |
-| `@duanz/pi-d-restart` | pi-web 安全重启器 |
-| `@duanz/pi-webshare` | 会话/文件分享成公网临时链接 |
+| `@duanz/pi-d-usage` | pi-web top-bar usage panel (AGY quotas / Pi sessions / Magpie channels) |
+| `@duanz/pi-auto-name` | Automatic session naming |
+| `@duanz/pi-d-split` | Split a session at a cut point |
+| `@duanz/pi-d-live` | Stream thinking and tool calls into a floating layer |
+| `@duanz/pi-pi-cmd-guard` | Block destructive commands |
+| `@duanz/pi-pi-web-patch-keeper` | Replay local patches after a pi-web upgrade |
+| `@duanz/pi-skill-search` | Look up local skills on demand |
+| `@duanz/pi-skill-trigger` | Match skills to the task automatically |
+| `@duanz/pi-goal-guard` | Pin the goal into the system prompt with `/goal` |
+| `@duanz/pi-sol-pi-stats` | Token / context usage in the status bar |
+| `@duanz/pi-d-restart` | Safe pi-web restart |
+| `@duanz/pi-webshare` | Share a session or file as a public temporary link |
 
 ```bash
 pi install npm:@duanz/pi-d-split
 pi install npm:@duanz/pi-d-restart
 ```
 
-**想改源码**：
+**To hack on the source**:
 
 ```bash
 git clone https://github.com/DuanZGit/D-Hub ~/projects/D-Hub
 ```
 
-**技能**手动挑，复制目录就行：
+**Skills** are hand-picked — just copy the directory:
 
 ```bash
 cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 ```
 
-> 不要用 `pi install git:...` 装这个仓库。根 `package.json` 是 private、不含扩展清单，git 方式装不进来 —— 这是故意的，避免一次性塞进十几个扩展。
-> 技能也没打进任何包里：一次塞几十个技能进上下文不划算，用到哪个拿哪个。
+> Do not install this repo with `pi install git:...`. The root `package.json` is private and carries no extension manifest, so the git route can't load it — that's deliberate, to avoid pulling a dozen extensions at once.
+> Skills aren't bundled into any package either: loading dozens of skills into context isn't worth it. Take the one you need.
 
-## 扩展 extensions
+## Extensions
 
-每个扩展解决一个具体问题，彼此独立，可以只装需要的。
+Each extension fixes one concrete problem, independently — install only what you need.
 
-| 扩展 | 解决什么 | 钩子 |
+| Extension | Problem it solves | Hook |
 |---|---|---|
-| [d-usage](extensions/d-usage/) | pi-web 顶栏全量用量胶囊与主题自适应弹窗：AGY 配额、Pi 会话/7 日总览、Magpie 渠道额度与预警，自带采集器 | `agent_start` / 命令 `/usage-panel` |
-| [auto-name](extensions/auto-name/) | 会话第一句话就自动命名。这样完成通知弹出来时，你能看出**是哪个会话**跑完了 | `agent_start` |
-| [pi-web-patch-keeper](extensions/pi-web-patch-keeper/) | pi-web 升级会覆盖我改过的本地补丁，这个扩展在启动时把它们重新打上，并提示重启 | 加载时 |
-| [pi-cmd-guard](extensions/pi-cmd-guard/) | 拦住会毁东西的命令：`cat .env`、裸 `env`、`systemctl restart pi-web` | `tool_call` |
-| [d-split](extensions/d-split/) | 会话聊偏了就按切点拆成两个独立会话，原会话一个字不动 | 工具 `d_split` |
-| [d-live](extensions/d-live/) | 把思考和工具调用实时改写成「内心独白」，经本地 SSE 推到界面顶部浮层 | `thinking_delta` |
-| [goal-guard](extensions/goal-guard/) | `/goal 一句话` 把本次目标钉进系统提示，防止聊着聊着跑题 | 命令 |
-| [skill-search](extensions/skill-search/) | 搜本机全部技能，返回该用哪个 + `SKILL.md` 路径 | 工具 |
-| [skill-trigger](extensions/skill-trigger/) | 按任务内容自动匹配技能，省掉手动挑的一步 | 会话开始 |
-| [sol-pi-stats](extensions/sol-pi-stats/) | 状态栏的 token / 上下文用量 | 状态栏 |
-| [webshare](extensions/webshare/) | 把当前会话或任意文件分享成公网临时链接，自建域名不限大小 | 命令 `/webshare` |
+| [d-usage](extensions/d-usage/) | All-in-one usage pill and theme-adaptive popover for the pi-web top bar: AGY quotas, Pi session / 7-day totals, Magpie channel quotas and warnings, with a built-in collector | `agent_start` / command `/usage-panel` |
+| [auto-name](extensions/auto-name/) | Names a session from its first sentence. When a completion notification pops up, you can actually tell **which session** finished | `agent_start` |
+| [pi-web-patch-keeper](extensions/pi-web-patch-keeper/) | A pi-web upgrade overwrites my local patches; this extension replays them on load and prompts a restart | On load |
+| [pi-cmd-guard](extensions/pi-cmd-guard/) | Blocks commands that would wreck things: `cat .env`, bare `env`, `systemctl restart pi-web` | `tool_call` |
+| [d-split](extensions/d-split/) | When a conversation drifts, split it into two independent sessions at a cut point — the original doesn't change by a single byte | Tool `d_split` |
+| [d-live](extensions/d-live/) | Rewrites thinking and tool calls into an "inner monologue", pushed over local SSE to a floating strip at the top of the UI | `thinking_delta` |
+| [goal-guard](extensions/goal-guard/) | `/goal <one line>` pins this session's goal into the system prompt, so long sessions don't wander off | Command |
+| [skill-search](extensions/skill-search/) | Look up all local skills and get back which one fits plus its `SKILL.md` path | Tool |
+| [skill-trigger](extensions/skill-trigger/) | Match a skill to the task automatically, skipping the manual pick | Session start |
+| [sol-pi-stats](extensions/sol-pi-stats/) | Token / context usage in the status bar | Status bar |
+| [webshare](extensions/webshare/) | Turn the current session or any file into a public temporary link on your own domain, no size limit | Command `/webshare` |
 
-## 插件 plugins
+## Plugins
 
 ### [d-restart](plugins/d-restart/)
 
-pi-web 的安全重启器。普通 `systemctl restart` 会把正在跑的会话全掐断，它做的事是：
+A safe restart for pi-web. A plain `systemctl restart` kills every running session; d-restart instead:
 
-1. 逐个快照忙碌会话的现场
-2. 重启服务
-3. 等端口就绪，再把每个会话叫醒接着干
+1. Snapshots each busy session
+2. Restarts the service
+3. Waits for the port to be ready, then wakes every session back up to continue
 
 ```bash
-d-restart                  # 重启，自动续跑
-d-restart --dry-run        # 只看会动哪些会话
+d-restart                  # restart, resumes automatically
+d-restart --dry-run        # show which sessions it would touch
 ```
 
-装好以后在 agent 里也有对应工具，不用切终端。
+Once installed there's a matching agent tool — no terminal switch needed.
 
-## 技能 skills
+## Skills
 
-`SKILL.md` 形式的技能，覆盖几块日常：写作去 AI 腔、图解与图表、旅行行程、咖啡萃取、机械原理可视化，以及一批「怎么组织工作流」的元技能（`ask-me`、`show-me`、`ponytail` 家族）。
+`SKILL.md`-style skills covering everyday work: de-AI-toning writing, diagrams and charts, travel itineraries, coffee extraction, mechanical-principle visualisation, plus a set of workflow meta-skills (`ask-me`, `show-me`, the `ponytail` family).
 
-| 技能 | 用途 |
+| Skill | Purpose |
 |---|---|
-| [ask-me](skills/ask-me/) | 不确定用哪个技能时，让它按当前任务列清单 |
-| [show-me](skills/show-me/) | 解释的形态阶梯：文字 → 图 → 交互页 → 自播放讲解 |
-| [code-archaeology](skills/code-archaeology/) | 写码前挖 Git 历史，分清「有意设计 / 历史遗留 / 已失效问题」 |
-| [ponytail](skills/ponytail/) | 最懒但能跑通的方案；附 `-audit`/`-debt`/`-gain`/`-help`/`-review` |
-| [DK](skills/DK/) | 做菜、营养、家电数码的日常决策 |
-| [gushen](skills/gushen/) | 每日挂单 + 投研问答 |
-| [teardown](skills/teardown/) | 把真实机械做成可拆解的 3D 交互说明书 |
-| [video-watch](skills/video-watch/) | 把视频压成带时间码的宫格图，真正“看”画面 |
-| [coffee-extraction](skills/coffee-extraction/) | 萃取追踪、设备标定与排障 |
-| [coffee-app-deploy](skills/coffee-app-deploy/) | coffee.duanz.xin 咖啡工坊 PWA 的页面结构与部署 |
-| [lieflat-less-ai-tone](skills/lieflat-less-ai-tone/) | 按规则改写文字里的 AI 痕迹 |
-| [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | 图解与科技图表 |
-| [handoff](skills/handoff/) | 把当前会话压成交接文档给下一个 agent |
-| [trip-planner](skills/trip-planner/) · [jianhao-travel-planner](skills/jianhao-travel-planner/) | 国内多日游行程规划 |
-| [magpie-quota](skills/magpie-quota/) · [magpie-setup](skills/magpie-setup/) | 订阅额度查询与配置 |
-| [agnes-multimodal](skills/agnes-multimodal/) | Agnes 出图 / 出片的调用路由 |
-| [ui-ux-pro-max](skills/ui-ux-pro-max/) · [taste](skills/taste/) | 界面设计与审美把关 |
-| [travel-photo-abstraction](skills/travel-photo-abstraction/) | 旅行照片抽象化处理 |
+| [ask-me](skills/ask-me/) | Not sure which skill fits? Lists candidates for the current task |
+| [show-me](skills/show-me/) | The explanation ladder: text → diagram → interactive page → self-playing explainer |
+| [code-archaeology](skills/code-archaeology/) | Dig through Git history before writing code; separate intentional design, legacy cruft and dead problems |
+| [ponytail](skills/ponytail/) | The laziest thing that still works; with `-audit`/`-debt`/`-gain`/`-help`/`-review` |
+| [DK](skills/DK/) | Everyday decisions: cooking, nutrition, home appliances and gadgets |
+| [gushen](skills/gushen/) | Daily orders + research Q&A |
+| [teardown](skills/teardown/) | Turn a real machine into a disassemblable 3D interactive manual |
+| [video-watch](skills/video-watch/) | Compress a video into a timestamped grid so the model can actually "see" the frames |
+| [coffee-extraction](skills/coffee-extraction/) | Extraction tracking, device calibration and troubleshooting |
+| [coffee-app-deploy](skills/coffee-app-deploy/) | Page structure and deployment of the coffee.duanz.xin coffee-workshop PWA |
+| [lieflat-less-ai-tone](skills/lieflat-less-ai-tone/) | Rewrite text to remove AI tells, by rule |
+| [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | Diagrams and tech charts |
+| [handoff](skills/handoff/) | Compress the current session into a handoff doc for the next agent |
+| [trip-planner](skills/trip-planner/) · [jianhao-travel-planner](skills/jianhao-travel-planner/) | Multi-day domestic trip planning |
+| [magpie-quota](skills/magpie-quota/) · [magpie-setup](skills/magpie-setup/) | Subscription quota lookup and setup |
+| [agnes-multimodal](skills/agnes-multimodal/) | Image/video generation routing for Agnes |
+| [ui-ux-pro-max](skills/ui-ux-pro-max/) · [taste](skills/taste/) | UI and aesthetic judgement |
+| [travel-photo-abstraction](skills/travel-photo-abstraction/) | Abstracting travel photos |
 
-## 目录结构
+## Repo layout
 
 ```
 D-Hub/
-├── extensions/          # pi 扩展，一目录一个
+├── extensions/          # pi extensions, one directory each
 │   ├── d-usage/
 │   ├── auto-name/
 │   ├── pi-cmd-guard/
 │   └── ...
-├── plugins/             # 独立插件
+├── plugins/             # standalone plugins
 │   └── d-restart/
-├── skills/              # SKILL.md 技能
+├── skills/              # SKILL.md skills
 │   ├── ask-me/
 │   └── ...
-├── docs/covers/         # 每个包的封面图
-├── scripts/             # 生成各子包 package.json / README / 封面，批量发布
-├── package.json         # 仓库根（private），不是 pi 包
+├── docs/covers/         # cover image per package
+├── scripts/             # generates each package's package.json / README / covers, bulk publish
+├── package.json         # repo root (private), not a pi package
 └── LICENSE
 ```
 
-## 更新
+## Updates
 
 ```bash
-pi update npm:@duanz/pi-d-split   # 更新单个
-pi update --extensions            # 更新全部
+pi update npm:@duanz/pi-d-split   # update one
+pi update --extensions            # update all
 ```
 
-改完源码发版：
+After changing source, to release:
 
 ```bash
-node scripts/gen-packages.mjs     # 同步子包 version 与 package.json
-python3 scripts/gen-readme.py     # 重新生成各包 README
-python3 scripts/gen-covers.py     # 重新生成封面
-node scripts/publish-all.mjs      # 发布到 npm（可只发一个：传目录名）
+node scripts/gen-packages.mjs     # sync sub-package versions and package.json
+python3 scripts/gen-readme.py     # regenerate per-package READMEs
+python3 scripts/gen-covers.py     # regenerate covers
+node scripts/publish-all.mjs      # publish to npm (one package: pass its directory name)
 ```
 
-这个仓库是**唯一真源**，npm 上的包都是从这里生成的产物。
+This repo is the **single source of truth**; the npm packages are artifacts generated from it.
 
-## 说明
+## Notes
 
-- 这些是我按自己的工作流做的工具，没有对外承诺的兼容性。
-- 密钥、账号和个人配置不放仓库；扩展需要凭据时从本机环境读。
-- 技能不发 npm，只在 GitHub 备份，装法是复制目录。
+- These tools were made for my own workflow; no compatibility is promised to anyone else.
+- No secrets, accounts or personal config live in this repo; extensions that need credentials read them from the local environment.
+- Skills are not published to npm — GitHub is the backup, install is by copying the directory.
 
 ## License
 

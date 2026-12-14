@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-pi-cmd-guard",
-  "version": "1.0.1",
-  "description": "拦住会毁东西的命令：cat .env、裸 env、systemctl restart pi-web",
+  "version": "1.0.2",
+  "description": "Blocks commands that would leak secrets or break things: cat .env, bare env, systemctl restart pi-web",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

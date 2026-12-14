@@ -1,10 +1,10 @@
 # d-split
 
-<p align="center"><a href="./README.en.md">English</a> | <strong>中文</strong></p>
+<p align="center"><a href="./README.zh-CN.md">中文</a> | <strong>English</strong></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/d-split.png" alt="d-split cover" width="880"></p>
 
-<p align="center"><strong>聊偏了，按一条消息把会话切成两个独立会话</strong><br><sub>原会话一个字节不动 · 不给切点先给时间轴</sub></p>
+<p align="center"><strong>Split a drifted conversation into two independent sessions at a cut point</strong><br><sub>The original session stays byte-for-byte intact</sub></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@duanz/pi-d-split"><img src="https://img.shields.io/npm/v/@duanz%2Fpi-d-split.svg?style=flat-square" alt="npm"></a>
@@ -17,47 +17,47 @@
 <code>pi install npm:@duanz/pi-d-split</code>
 </p>
 
-## 它解决什么
+## Why
 
-一个会话聊了很久，中途开了个新话题。继续聊下去两边互相污染上下文；从头开新会话，之前那段又带不走。
+A session runs long and drifts to a new topic. Continuing mixes both contexts; starting fresh loses the earlier thread.
 
-d-split 按切点把会话拆成两个独立的 `.jsonl`：切点及之前是 A 段，切点之后是 B 段。**原会话文件保持原样**，两个新会话各自可以继续。
+d-split cuts a session into two independent `.jsonl` files at a cut point: everything up to the cut becomes session A, everything after becomes session B. **The original file is untouched**, and both new sessions can continue.
 
-## 为什么自己写文件
+## Why it writes files itself
 
-会话是一棵树。`fork_branch` 只能切出「根 → 某条路径」，切不出「切点之后」那一段。所以这里按 `parentId` 链自己拼两段：
+A session is a tree. `fork_branch` can only produce "root → some path"; it cannot extract "everything after a cut point". So this extension rebuilds both halves along the `parentId` chain:
 
-- A 段 = 根 .. 切点
-- B 段 = 切点之后 .. leaf，首条的 `parentId` 改指向一条注入的 `custom_message`（说明「本段由拆分而来，已完成的部分不要重做」）
+- A = root .. cut point
+- B = after cut point .. leaf, with the first entry's `parentId` pointing at an injected `custom_message` ("this segment was split off — do not redo completed work")
 
-## 用法
+## Usage
 
-模型调用 `d_split` 工具：
+The model calls the `d_split` tool:
 
-| 参数 | 说明 |
+| Parameter | Meaning |
 | --- | --- |
-| 不传 `cutAt` | 只返回时间轴（序号 / entryId / 角色 / 摘要），用来挑切点 |
-| `cutAt` | entryId，或第 N 条用户消息（1 起） |
-| `nameA` / `nameB` | 两侧会话标题 |
-| `noteB` | 插到 B 开头的说明，省略则自动生成 |
-| `wake` | `both`（默认）/ `b` / `none`，拆完要不要自动起跑 |
+| no `cutAt` | Return only the timeline (index / entryId / role / summary) so a cut point can be chosen |
+| `cutAt` | entryId, or the Nth user message (1-based) |
+| `nameA` / `nameB` | Titles for both sessions |
+| `noteB` | Note prepended to B; auto-generated when omitted |
+| `wake` | `both` (default) / `b` / `none` — whether to start them right away |
 
-典型流程：先不带 `cutAt` 跑一次，拿到时间轴后挑 2–3 个候选切点给用户确认，再真拆。
+Typical flow: run once without `cutAt`, offer 2–3 candidate cut points, then split.
 
-## 配置
+## Configuration
 
-| 变量 | 默认 | 说明 |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `D_SPLIT_OFF` | 空 | 设为 `1` 关闭 |
-| `PI_WEB_PORT` | 自动探测 | `30142` → `30152` |
-| `SPLIT_TIMELINE_MAX` | `200` | 时间轴最多返回多少条 |
+| `D_SPLIT_OFF` | empty | Set to `1` to disable |
+| `PI_WEB_PORT` | auto | `30142` → `30152` |
+| `SPLIT_TIMELINE_MAX` | `200` | Max timeline entries returned |
 
-日志：`~/.pi/agent/d-split.log`
+Log: `~/.pi/agent/d-split.log`
 
-## 限制
+## Limits
 
-- 只处理当前分支，不复制其他分支。
-- 拆分后 A/B 是两个新文件，原会话仍在列表里（不删）。
+- Works on the current branch only; other branches are not copied.
+- After splitting, the original session is still listed (not deleted).
 
 ## License
 

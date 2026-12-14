@@ -30,22 +30,22 @@ function image(slug) {
 
 // name -> [description, dir, entry, extra]
 const exts = {
-  "auto-name": ["会话消息涨到阈值就自动重新生成标题，完成通知一眼看出是哪个会话", "extensions/auto-name", "./index.ts"],
-  "d-live": ["把模型思考与工具调用实时改写成内心独白，推到 pi-web 界面顶部浮层", "extensions/d-live", "./index.ts"],
-  "d-split": ["会话聊偏了按切点拆成两个独立会话，原会话不动", "extensions/d-split", "./index.ts", { typebox: true }],
+  "auto-name": ["Auto-titles your pi sessions: instant title from the first message, refined periodically, manual renames never overwritten", "extensions/auto-name", "./index.ts"],
+  "d-live": ["Rewrites the model's thinking and tool calls into plain-language narration, streamed to a floating strip in pi-web", "extensions/d-live", "./index.ts"],
+  "d-split": ["Split a drifted conversation into two sessions at a cut point — the original stays byte-for-byte intact", "extensions/d-split", "./index.ts", { typebox: true }],
   "d-usage": [
-    "pi-web 顶部全量用量胶囊与主题自适应弹窗（AGY 配额 + Pi 会话/全局 + Magpie 渠道）",
+    "All-in-one usage pill and theme-adaptive popover for the pi-web top bar (AGY quotas · Pi sessions & 7-day totals · Magpie channels)",
     "extensions/d-usage",
     "./index.ts",
-    { files: ["index.ts", "src", "assets", "README.md", "README.en.md"] },
+    { files: ["index.ts", "src", "assets", "README.md", "README.zh-CN.md"] },
   ],
-  "goal-guard": ["用 /goal 把本次目标钉进系统提示，防止聊着聊着跑题", "extensions/goal-guard", "./index.ts"],
-  "pi-cmd-guard": ["拦住会毁东西的命令：cat .env、裸 env、systemctl restart pi-web", "extensions/pi-cmd-guard", "./index.ts"],
-  "pi-web-patch-keeper": ["pi-web 升级会覆盖本地补丁，这个扩展在启动时把它们重新打上", "extensions/pi-web-patch-keeper", "./index.ts"],
-  "skill-search": ["按需检索本机全部技能，返回该用哪个和 SKILL.md 路径", "extensions/skill-search", "./index.ts", { typebox: true }],
-  "skill-trigger": ["按任务内容自动匹配技能，省掉手动挑的一步", "extensions/skill-trigger", "./index.ts"],
-  "sol-pi-stats": ["状态栏常驻 token / 上下文用量，另有 /sol 明细", "extensions/sol-pi-stats", "./index.ts"],
-  "webshare": ["把当前会话/文件分享成公网临时链接（自建域名，不限大小），/webshare", "extensions/webshare", "./index.ts"],
+  "goal-guard": ["Pin this session's goal into every system prompt with /goal, so long sessions stop drifting off-topic", "extensions/goal-guard", "./index.ts"],
+  "pi-cmd-guard": ["Blocks commands that would leak secrets or break things: cat .env, bare env, systemctl restart pi-web", "extensions/pi-cmd-guard", "./index.ts"],
+  "pi-web-patch-keeper": ["Local pi-web patches survive upgrades: this extension replays them automatically on load, idempotently", "extensions/pi-web-patch-keeper", "./index.ts"],
+  "skill-search": ["On-demand lookup over all local skills — returns which skill fits and its SKILL.md path, without loading the whole catalog", "extensions/skill-search", "./index.ts", { typebox: true }],
+  "skill-trigger": ["Matches skills to the task automatically, so the model stops bypassing the one routing rule you set up", "extensions/skill-trigger", "./index.ts"],
+  "sol-pi-stats": ["Token and context usage always visible in the status bar, with a /sol breakdown on demand — event-driven, no timers", "extensions/sol-pi-stats", "./index.ts"],
+  "webshare": ["Turn the current session or any file into a public temporary link on your own domain, no size limit", "extensions/webshare", "./index.ts"],
 };
 
 let n = 0;
@@ -60,7 +60,7 @@ for (const [name, [desc, dir, entry, extra]] of Object.entries(exts)) {
     author: "DuanZ",
     homepage: `https://github.com/DuanZGit/D-Hub/tree/master/${dir}`,
     repository: { ...REPO, directory: dir },
-    files: extra?.files ?? ["index.ts", "README.md", "README.en.md"],
+    files: extra?.files ?? ["index.ts", "README.md", "README.zh-CN.md"],
     pi: extra?.noImage ? { extensions: [entry] } : { extensions: [entry], image: image(name) },
     engines: { node: ">=20" },
   };
@@ -84,7 +84,7 @@ dr.author = "DuanZ";
 dr.homepage = "https://github.com/DuanZGit/D-Hub/tree/master/plugins/d-restart";
 dr.repository = { ...REPO, directory: "plugins/d-restart" };
 dr.pi = { ...(dr.pi ?? {}), image: image("d-restart") };
-dr.files = ["extensions", "scripts", "README.md", "README.en.md", "LICENSE"];
+dr.files = ["extensions", "scripts", "README.md", "README.zh-CN.md", "LICENSE"];
 writeFileSync(drPath, JSON.stringify(dr, null, 2) + "\n");
 n++;
 

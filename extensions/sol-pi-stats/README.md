@@ -1,10 +1,10 @@
 # sol-pi-stats
 
-<p align="center"><a href="./README.en.md">English</a> | <strong>中文</strong></p>
+<p align="center"><a href="./README.zh-CN.md">中文</a> | <strong>English</strong></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/sol-pi-stats.png" alt="sol-pi-stats cover" width="880"></p>
 
-<p align="center"><strong>observation-pack 省下的上下文，常驻显示在状态栏</strong><br><sub>事件驱动 · 不设定时器 · 异常静默</sub></p>
+<p align="center"><strong>Context saved by observation-pack, always visible in the status bar</strong><br><sub>Event-driven · no timers · silent on failure</sub></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@duanz/pi-sol-pi-stats"><img src="https://img.shields.io/npm/v/@duanz%2Fpi-sol-pi-stats.svg?style=flat-square" alt="npm"></a>
@@ -17,41 +17,41 @@
 <code>pi install npm:@duanz/pi-sol-pi-stats</code>
 </p>
 
-## 它解决什么
+## Why
 
-sol-pi 的 observation-pack 会把大块工具输出折成占位符，省下大量上下文。但它自己只在「省到东西」时闪 4 秒，之后把状态清掉——省下的量到底累计了多少，事后完全看不到。
+sol-pi's observation-pack folds large tool outputs into placeholders and saves a lot of context. But it only flashes for 4 seconds when it saves something, then clears the status — the cumulative amount is invisible afterwards.
 
-这个扩展把 ledger 汇总成一条常驻状态：
+This extension aggregates the ledger into one always-on status line:
 
 ```
-⚡SoL 省 36M tok · 22 包
+⚡SoL saved 36M tok · 22 packs
 ```
 
-想看明细就用 `/sol`：包数、累计避免量、金额区间、Top 包。
+`/sol` shows details: pack count, cumulative savings, cost range, top packs.
 
-## 数据源
+## Data source
 
 ```
 <sessionDir>/sol-pi/<sessionId>/observation-pack/ledger.jsonl
 ```
 
-`event=placeholder` 的行里 `removedTokens` 是该次请求少发的 token（同一个包每次请求各记一条）。
+In rows with `event=placeholder`, `removedTokens` is what that request avoided sending (one row per pack per request).
 
-## 实现要点
+## Implementation notes
 
-- **事件驱动，不设定时器**：跟着会话事件刷新，避免空转
-- **只在同步阶段读缓存**：不 `await`，防止会话重载后 `ctx` 失效
-- **（size, mtime）缓存**：ledger 没变就不重新解析
-- **异常静默**：统计失败不影响会话
+- **Event-driven, no timers** — refreshes on session events, never idles
+- **Reads cache only in sync phases** — no `await`, so a reloaded session cannot leave a stale `ctx`
+- **(size, mtime) cache** — an unchanged ledger is not re-parsed
+- **Silent on failure** — stats never break a session
 
-## 用法
+## Usage
 
-装完即生效。状态栏常驻；`/sol` 看明细。
+Enabled on install. Status line is permanent; `/sol` for details.
 
-## 限制
+## Limits
 
-- 需要 sol-pi / observation-pack 真的在产生 `ledger.jsonl`，否则状态栏不会出现数字。
-- 金额是区间估算（按输入价与缓存价推算），不是账单。
+- Requires sol-pi / observation-pack to actually write `ledger.jsonl`; otherwise no numbers appear.
+- Cost figures are estimates from input and cache prices, not a bill.
 
 ## License
 

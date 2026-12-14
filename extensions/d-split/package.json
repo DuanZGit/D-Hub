@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-d-split",
-  "version": "1.0.4",
-  "description": "会话聊偏了按切点拆成两个独立会话，原会话不动",
+  "version": "1.0.5",
+  "description": "Split a drifted conversation into two sessions at a cut point — the original stays byte-for-byte intact",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [

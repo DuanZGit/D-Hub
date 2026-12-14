@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-skill-trigger",
-  "version": "1.0.1",
-  "description": "按任务内容自动匹配技能，省掉手动挑的一步",
+  "version": "1.0.2",
+  "description": "Matches skills to the task automatically, so the model stops bypassing the one routing rule you set up",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -19,7 +19,7 @@
   "files": [
     "index.ts",
     "README.md",
-    "README.en.md"
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [
