@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-webshare",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Turn the current session or any file into a public temporary link on your own domain, no size limit",
   "type": "module",
   "keywords": [
@@ -31,6 +31,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.2"
+    "@duanz/pi-rust-core": "^1.0.3"
   }
 }

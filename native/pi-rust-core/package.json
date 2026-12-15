@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-rust-core",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Rust logic core shared by DuanZ Pi extensions",
   "license": "MIT",
   "author": "DuanZ",
@@ -15,7 +15,9 @@
     "name": "pi_rust_core",
     "triples": {
       "defaults": true,
-      "additional": ["aarch64-apple-darwin"]
+      "additional": [
+        "aarch64-apple-darwin"
+      ]
     }
   },
   "scripts": {

@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-auto-name",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Auto-titles your pi sessions: instant title from the first message, refined periodically, manual renames never overwritten",
   "type": "module",
   "keywords": [
@@ -31,6 +31,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.2"
+    "@duanz/pi-rust-core": "^1.0.3"
   }
 }

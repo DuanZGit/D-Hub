@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-sol-pi-stats",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Token and context usage always visible in the status bar, with a /sol breakdown on demand — event-driven, no timers",
   "type": "module",
   "keywords": [
@@ -31,6 +31,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.2"
+    "@duanz/pi-rust-core": "^1.0.3"
   }
 }

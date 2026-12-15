@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-pi-cmd-guard",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Blocks commands that would leak secrets or break things: cat .env, bare env, systemctl restart pi-web",
   "type": "module",
   "keywords": [
@@ -31,6 +31,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.2"
+    "@duanz/pi-rust-core": "^1.0.3"
   }
 }
