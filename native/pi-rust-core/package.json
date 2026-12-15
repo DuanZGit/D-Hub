@@ -14,7 +14,8 @@
   "napi": {
     "name": "pi_rust_core",
     "triples": {
-      "defaults": true
+      "defaults": true,
+      "additional": ["aarch64-apple-darwin"]
     }
   },
   "scripts": {

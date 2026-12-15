@@ -40,6 +40,18 @@ function publishedVersion(name) {
 const only = process.argv.slice(2);
 const targets = collectDirs().filter((d) => only.length === 0 || only.some((o) => d.includes(o)));
 
+if (targets.includes("native/pi-rust-core")) {
+  const requiredTriples = ["linux-x64-gnu", "win32-x64-msvc", "darwin-x64", "darwin-arm64"];
+  const missing = requiredTriples.filter((triple) =>
+    !existsSync(join(ROOT, "native/pi-rust-core", `pi_rust_core.${triple}.node`)),
+  );
+  if (missing.length) {
+    console.error(`Refusing to publish pi-rust-core; missing platform binaries: ${missing.join(", ")}`);
+    console.error("Run the native-matrix GitHub Actions workflow and place its artifacts in native/pi-rust-core first.");
+    process.exit(1);
+  }
+}
+
 let ok = 0;
 let skipped = 0;
 const failed = [];
