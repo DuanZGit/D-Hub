@@ -1,0 +1,85 @@
+{
+  "verifiedAt": "2026-12-15T15:34:16.566Z",
+  "registry": "https://registry.npmjs.org",
+  "packages": [
+    {
+      "name": "@duanz/pi-rust-core",
+      "version": "1.0.2",
+      "actual": "1.0.2",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-auto-name",
+      "version": "1.0.6",
+      "actual": "1.0.6",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-d-live",
+      "version": "1.1.17",
+      "actual": "1.1.17",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-d-split",
+      "version": "1.0.7",
+      "actual": "1.0.7",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-d-usage",
+      "version": "1.0.6",
+      "pass": true,
+      "actual": "1.0.6"
+    },
+    {
+      "name": "@duanz/pi-goal-guard",
+      "version": "1.0.4",
+      "actual": "1.0.4",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-pi-cmd-guard",
+      "version": "1.0.4",
+      "actual": "1.0.4",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-pi-web-patch-keeper",
+      "version": "1.0.4",
+      "actual": "1.0.4",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-skill-search",
+      "version": "1.0.4",
+      "actual": "1.0.4",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-skill-trigger",
+      "version": "1.0.4",
+      "actual": "1.0.4",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-sol-pi-stats",
+      "version": "1.0.4",
+      "actual": "1.0.4",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-webshare",
+      "version": "1.0.3",
+      "actual": "1.0.3",
+      "pass": true
+    },
+    {
+      "name": "@duanz/pi-d-restart",
+      "version": "1.0.8",
+      "actual": "1.0.8",
+      "pass": true
+    }
+  ],
+  "pass": true
+}

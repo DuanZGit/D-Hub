@@ -1,34 +1,12 @@
 /**
- * skill-trigger — 技能触发兜底 + 硬门禁（pi 扩展）
- *
- * 问题：pi 的技能是「渐进披露」——系统提示里只有 name + description，
- * 正文要模型自己决定去 read。官方文档原话："models don't always do this;
- * use prompting or /skill:name to force it"。
- *
- * 2026-09-25 实测漏过一次：用户说「你去全网看一下」，助手直接调了内置
- * web_search / fetch_content，没走 d-reach（搜索与爬取统一路由）。
- * 后果：额度记账可能失真、免费通道一个没用、只有一轮没有追证轮。
- *
- * 两层防线：
- *   层1 软注入 before_agent_start —— 触发词命中就往本轮注入一条不显示的提醒
- *   层2 硬门禁 tool_call         —— 拦 web_search / fetch_content 两个内置工具，
- *                                  本会话没读过对应 SKILL.md 就不放行
- *
- * 层2 的三条边界（刻意做窄，别随手放宽）：
- *   1) **只拦这两个内置工具，不碰 bash**。日常 curl（sev.duanz.xin /
- *      api.siliconflow.cn）全走 bash，拦它才需要域名白名单那种易错设计；
- *      而这两个内置工具正是上次绕开 d-reach 的路径。
- *   2) **本地资源不拦**：输入里没有 http(s):// 就放行（file:// 、本地图片/视频）。
- *   3) **逃生舱**：任一输入字段带 `#d-reach:allow` 即放行（需先向用户说明理由）；
- *      或设环境变量 PI_SKILL_TRIGGER_GATE=off 整层关掉。
- *
- * 可扩展：往 RULES 里加一条即可覆盖新技能（软注入与硬门禁共用同一张表）。
- *
- * 修改本文件后需新开会话才生效。
+ * skill-trigger：按触发词软提醒，未加载 d-reach 时拦截内置网络工具。
+ * 门禁只管 web_search / fetch_content；fetch_content 的本地资源豁免。
+ * 任一输入字段带 #d-reach:allow，或 PI_SKILL_TRIGGER_GATE 关闭时放行。
+ * 会话重置清除已读状态和提醒计数；每条规则最多提醒 5 次。
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import * as piRustCore from "@duanz/pi-rust-core";
+import { skillTriggerInputStrings, skillTriggerShouldBlock } from "@duanz/pi-rust-core";
 
 interface Rule {
 	/** 技能名，用于排障 */
@@ -41,8 +19,7 @@ interface Rule {
 	hint: string;
 }
 
-
-/** 层2 总开关：PI_SKILL_TRIGGER_GATE=off/1/true/no 关闭 */
+/** 层2 总开关：PI_SKILL_TRIGGER_GATE=off/1/true/no/disabled 关闭 */
 const GATE_OFF = /^(1|true|off|no|disabled)$/i.test(
 	process.env.PI_SKILL_TRIGGER_GATE ?? "",
 );
@@ -72,43 +49,15 @@ const reminderCount = new Map<string, number>();
 /** 本会话已经读过哪些 SKILL.md（由 tool_execution_start 观察得到） */
 const skillRead = new Set<string>();
 
-interface SkillTriggerNativeApi {
-	skillTriggerInputStrings(inputJson: string): string;
-	skillTriggerShouldBlock(
-		toolName: string,
-		rawInput: string,
-		gateOff: boolean,
-		skillAlreadyRead: boolean,
-	): boolean;
-}
-
-const skillTriggerNative = piRustCore as unknown as Partial<SkillTriggerNativeApi>;
-
 function inputStrings(input: unknown): string {
-	if (input == null) return "";
+	// JSON.stringify 可因循环引用或 BigInt 失败；无效输入仍按空文本处理。
 	let serialized: string;
 	try {
 		serialized = JSON.stringify(input) ?? "";
 	} catch {
 		return "";
 	}
-	return skillTriggerNative.skillTriggerInputStrings?.(serialized) ??
-		(typeof input === "string" ? input : serialized);
-}
-
-function shouldBlock(toolName: string, rawInput: string, skillAlreadyRead: boolean): boolean {
-	if (skillTriggerNative.skillTriggerShouldBlock) {
-		return skillTriggerNative.skillTriggerShouldBlock(
-			toolName,
-			rawInput,
-			GATE_OFF,
-			skillAlreadyRead,
-		);
-	}
-	if (GATE_OFF || (toolName !== "web_search" && toolName !== "fetch_content")) return false;
-	if (toolName === "fetch_content" && !/https?:\/\//i.test(rawInput)) return false;
-	if (/#\s*d-reach\s*:\s*allow/i.test(rawInput)) return false;
-	return !skillAlreadyRead;
+	return skillTriggerInputStrings(serialized);
 }
 
 export default function (pi: ExtensionAPI) {
@@ -133,7 +82,7 @@ export default function (pi: ExtensionAPI) {
 
 		const raw = inputStrings(event.input);
 		const skillAlreadyRead = RULES.some((rule) => skillRead.has(rule.name));
-		if (!shouldBlock(toolName, raw, skillAlreadyRead)) return undefined;
+		if (!skillTriggerShouldBlock(toolName, raw, GATE_OFF, skillAlreadyRead)) return undefined;
 
 		const rule = RULES[0];
 		const reason =

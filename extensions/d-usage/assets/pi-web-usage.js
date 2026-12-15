@@ -486,7 +486,7 @@
   function fetchSnapshot() {
     if (state.loadingSnapshot) return Promise.resolve();
     state.loadingSnapshot = true;
-    return fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store", credentials: "same-origin" })
+    return fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store", credentials: "same-origin", priority: "low" })
       .then(function (res) {
         state.snapshotStatus = res.status;
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -505,15 +505,17 @@
       });
   }
 
-  function postSessionStats(ids) {
+  function postSessionStats(ids, lowPriority) {
     if (!ids || !ids.length) return Promise.resolve({});
-    return fetch("/api/sessions/stats", {
+    var options = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: ids.slice(0, 200) }),
       cache: "no-store",
       credentials: "same-origin"
-    }).then(function (r) {
+    };
+    if (lowPriority) options.priority = "low";
+    return fetch("/api/sessions/stats", options).then(function (r) {
       if (!r.ok) throw new Error("stats HTTP " + r.status);
       return r.json();
     }).then(function (d) {
@@ -527,7 +529,7 @@
       return Promise.resolve();
     }
     state.loadingPi = true;
-    return fetch("/api/sessions", { cache: "no-store", credentials: "same-origin" })
+    return fetch("/api/sessions", { cache: "no-store", credentials: "same-origin", priority: "low" })
       .then(function (r) {
         if (!r.ok) throw new Error("sessions HTTP " + r.status);
         return r.json();
@@ -556,7 +558,7 @@
             if (list[j] && list[j].id) ids.push(list[j].id);
           }
         }
-        return postSessionStats(ids);
+        return postSessionStats(ids, true);
       })
       .then(function (stats) {
         state.statsMap = Object.assign({}, state.statsMap, stats);
@@ -585,6 +587,45 @@
   function refreshAll(force) {
     fetchSnapshot();
     fetchPiStats(!!force);
+  }
+
+  function scheduleInitialPiStats() {
+    var observer = null;
+    var scheduled = false;
+    var fallbackTimer = setTimeout(runWhenReady, 5000);
+
+    function runWhenReady() {
+      if (scheduled) return;
+      scheduled = true;
+      if (observer) observer.disconnect();
+      clearTimeout(fallbackTimer);
+      var run = function () { fetchPiStats(false); };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(run, { timeout: 1200 });
+      } else {
+        setTimeout(run, 100);
+      }
+    }
+
+    function isUiReady() {
+      var model = document.querySelector(".model-selector button");
+      return Boolean(
+        document.querySelector(".session-tree-row") &&
+        model && model.textContent && model.textContent.trim() &&
+        model.getAttribute("aria-busy") !== "true"
+      );
+    }
+
+    observer = new MutationObserver(function () {
+      if (isUiReady()) runWhenReady();
+    });
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-busy"]
+    });
+    if (isUiReady()) runWhenReady();
   }
 
   // ── 聚合计算 ───────────────────────────────────────────────
@@ -1837,7 +1878,8 @@
     });
 
     scheduleSync();
-    refreshAll(true);
+    fetchSnapshot();
+    scheduleInitialPiStats();
     setInterval(function () {
       fetchSnapshot();
       if (state.open) fetchPiStats(true);

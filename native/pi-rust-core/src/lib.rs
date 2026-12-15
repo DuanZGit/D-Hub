@@ -4,6 +4,8 @@ mod d_restart;
 mod d_split;
 mod d_usage;
 mod goal_guard;
+mod js_number;
+mod js_compat;
 mod pi_cmd_guard;
 mod pi_web_patch_keeper;
 mod skill_search;
@@ -12,6 +14,7 @@ mod sol_pi_stats;
 mod webshare;
 
 use napi_derive::napi;
+use napi::{Env, JsString};
 
 #[napi]
 pub fn goal_guard_parse_command(args: String) -> String {
@@ -39,28 +42,13 @@ pub fn auto_name_similarity(a: String, b: String) -> f64 {
 }
 
 #[napi(js_name = "skillTriggerInputStrings")]
-pub fn skill_trigger_input_strings(input_json: String) -> String {
-    skill_trigger::skill_trigger_input_strings(&input_json)
+pub fn skill_trigger_input_strings(env: Env, input_json: String) -> napi::Result<JsString> {
+    env.create_string_utf16(&skill_trigger::skill_trigger_input_utf16(&input_json))
 }
 
 #[napi(js_name = "skillTriggerShouldBlock")]
 pub fn skill_trigger_should_block(tool_name: String, raw_input: String, gate_off: bool, skill_already_read: bool) -> bool {
     skill_trigger::skill_trigger_should_block(&tool_name, &raw_input, gate_off, skill_already_read)
-}
-
-#[napi(js_name = "piWebPatchKeeperParseOutput")]
-pub fn pi_web_patch_keeper_parse_output(output: String) -> String {
-    pi_web_patch_keeper::pi_web_patch_keeper_parse_output(output)
-}
-
-#[napi(js_name = "dUsageParseAgy")]
-pub fn d_usage_parse_agy(input_json: String) -> String {
-    d_usage::d_usage_parse_agy(input_json)
-}
-
-#[napi(js_name = "dUsageAggregateMagpie")]
-pub fn d_usage_aggregate_magpie(input_json: String) -> String {
-    d_usage::d_usage_aggregate_magpie(input_json)
 }
 
 #[napi]

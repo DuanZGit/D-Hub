@@ -1,4 +1,8 @@
+use crate::js_compat::{self, Json};
+use regex::Regex;
 use serde_json::Value;
+use std::borrow::Cow;
+use std::sync::OnceLock;
 
 fn js_string(value: &Value) -> String {
     match value {
@@ -13,32 +17,38 @@ fn js_string(value: &Value) -> String {
     }
 }
 
-fn plain_text(content: &Value) -> String {
+fn plain_text(content: &Value) -> Cow<'_, str> {
     match content {
-        Value::String(text) => text.clone(),
-        Value::Array(parts) => parts.iter().filter_map(|part| {
+        Value::String(text) => Cow::Borrowed(text),
+        Value::Array(parts) => Cow::Owned(parts.iter().filter_map(|part| {
             if part.get("type").and_then(Value::as_str) != Some("text") { return None; }
             Some(match part.get("text") {
                 None | Some(Value::Null) => String::new(),
                 Some(value) => js_string(value),
             })
-        }).filter(|text| !text.is_empty()).collect::<Vec<_>>().join(" "),
-        _ => String::new(),
+        }).filter(|text| !text.is_empty()).collect::<Vec<_>>().join(" ")),
+        _ => Cow::Borrowed(""),
     }
 }
 
-fn countable(entry: &Value) -> bool {
-    entry.get("type").and_then(Value::as_str) == Some("message")
-        && entry.get("message").and_then(|message| message.get("role")).and_then(Value::as_str) == Some("user")
-        && entry.get("message").and_then(|message| message.get("content")).map(plain_text).is_some_and(|text| !text.trim().is_empty())
+fn user_content(entry: &Value) -> Option<&Value> {
+    if entry.get("type").and_then(Value::as_str) != Some("message") {
+        return None;
+    }
+    let message = entry.get("message")?;
+    if message.get("role").and_then(Value::as_str) != Some("user") {
+        return None;
+    }
+    message.get("content")
 }
 
-fn entries(json: &str) -> Vec<Value> {
-    serde_json::from_str::<Vec<Value>>(json).unwrap_or_default()
+fn countable(entry: &Value) -> bool {
+    user_content(entry).map(plain_text).is_some_and(|text| !js_compat::trim(&text).is_empty())
 }
 
 pub fn count_users(entries_json: &str) -> usize {
-    entries(entries_json).iter().filter(|entry| countable(entry)).count()
+    let Ok(json) = Json::parse(entries_json) else { return 0; };
+    json.value.as_array().map_or(0, |entries| entries.iter().filter(|entry| countable(entry)).count())
 }
 
 fn replace_image_marks(text: &str) -> String {
@@ -77,32 +87,50 @@ fn remove_code_blocks(text: &str) -> String {
     out
 }
 
-pub fn quick_name(entries_json: &str, max_chars: usize) -> String {
-    for entry in entries(entries_json).iter().filter(|entry| countable(entry)) {
-        let Some(content) = entry.get("message").and_then(|message| message.get("content")) else { continue; };
-        let text = remove_code_blocks(&replace_image_marks(&plain_text(content)));
-        let raw = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        if raw.is_empty() || (raw.starts_with('/') && raw.encode_utf16().count() < 12) { continue; }
-        let length = raw.encode_utf16().count();
-        if length <= max_chars { return raw; }
-        let truncated = raw.encode_utf16().take(max_chars).collect::<Vec<_>>();
-        // A limit splitting a surrogate pair is reduced by one code unit rather than producing an invalid Rust string.
-        return format!("{}…", String::from_utf16_lossy(&truncated).trim_end());
+/// Exact JS slice semantics, including a lone surrogate at the cut. The NAPI
+/// wrapper must use Env::create_string_utf16 to preserve these code units.
+pub fn quick_name_utf16(entries_json: &str, max_chars: usize) -> Vec<u16> {
+    let Ok(json) = Json::parse(entries_json) else { return Vec::new(); };
+    let Some(entries) = json.value.as_array() else { return Vec::new(); };
+    for entry in entries {
+        let Some(content) = user_content(entry) else { continue; };
+        let text = plain_text(content);
+        if js_compat::trim(&text).is_empty() { continue; }
+        let text = remove_code_blocks(&replace_image_marks(&text));
+        let raw = js_compat::collapse_whitespace(&text);
+        let mut units = json.utf16(&raw);
+        if units.is_empty() || (raw.starts_with('/') && units.len() < 12) { continue; }
+        if units.len() <= max_chars { return units; }
+        units.truncate(max_chars);
+        while units.last().is_some_and(|unit|
+            char::from_u32(*unit as u32).is_some_and(js_compat::is_whitespace)) {
+            units.pop();
+        }
+        units.push('…' as u16);
+        return units;
     }
-    String::new()
+    Vec::new()
 }
 
-fn combining_mark(ch: char) -> bool {
-    matches!(ch as u32,
-        0x0300..=0x036F | 0x0483..=0x0489 | 0x0591..=0x05BD | 0x05BF..=0x05BF |
-        0x05C1..=0x05C2 | 0x05C4..=0x05C5 | 0x0610..=0x061A | 0x064B..=0x065F |
-        0x0670..=0x0670 | 0x06D6..=0x06ED | 0x0900..=0x094F | 0x1AB0..=0x1AFF |
-        0x1DC0..=0x1DFF | 0x20D0..=0x20FF | 0xFE20..=0xFE2F)
+/// Scalar-safe adapter for the existing String ABI. Exact legacy callers should
+/// use quick_name_utf16 through an UTF-16 NAPI wrapper instead.
+pub fn quick_name(entries_json: &str, max_chars: usize) -> String {
+    let mut units = quick_name_utf16(entries_json, max_chars);
+    if units.len() >= 2 && units.last() == Some(&('…' as u16))
+        && (0xd800..=0xdbff).contains(&units[units.len() - 2]) {
+        units.remove(units.len() - 2);
+    }
+    String::from_utf16_lossy(&units)
 }
 
 fn normalize_title(text: &str) -> Vec<u16> {
-    text.chars().flat_map(char::to_lowercase)
-        .filter(|ch| !ch.is_whitespace() && (ch.is_alphanumeric() || combining_mark(*ch)))
+    // JS removes precisely whitespace, punctuation and symbols, retaining marks,
+    // format/control characters and unassigned/private-use scalars as well.
+    static REMOVED: OnceLock<Regex> = OnceLock::new();
+    let removed = REMOVED.get_or_init(|| Regex::new(r"[\p{P}\p{S}]").unwrap());
+    let lowered = text.to_lowercase();
+    removed.replace_all(&lowered, "").chars()
+        .filter(|ch| !js_compat::is_whitespace(*ch))
         .collect::<String>().encode_utf16().collect()
 }
 
@@ -116,9 +144,16 @@ pub fn similarity(a: &str, b: &str) -> f64 {
         for pair in text.windows(2) { *counts.entry((pair[0], pair[1])).or_default() += 1; }
         counts
     };
-    let left_grams = grams(&left);
-    let right_grams = grams(&right);
-    let overlap: usize = left_grams.iter().map(|(gram, count)| count.min(right_grams.get(gram).unwrap_or(&0))).sum();
+    let mut left_grams = grams(&left);
+    let mut overlap = 0usize;
+    for pair in right.windows(2) {
+        if let Some(count) = left_grams.get_mut(&(pair[0], pair[1])) {
+            if *count > 0 {
+                *count -= 1;
+                overlap += 1;
+            }
+        }
+    }
     let total = left.len().saturating_sub(1) + right.len().saturating_sub(1);
     if total == 0 { 0.0 } else { (2 * overlap) as f64 / total as f64 }
 }

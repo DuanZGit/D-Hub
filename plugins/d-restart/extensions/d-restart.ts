@@ -79,6 +79,11 @@ function shellQuote(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
+function callerSessionId(ctx: ExtensionContext | ExtensionCommandContext): string {
+  // SessionManager 从 session header 载入身份；恢复文件可以改名，文件名只作兼容兜底。
+  return ctx.sessionManager.getSessionId() || dRestartSessionId(ctx.sessionManager.getSessionFile() || "");
+}
+
 function restartCommand(callerSessionId: string, delaySeconds: number): string {
   const parts = [shellQuote(process.execPath), shellQuote(RESTART_SCRIPT), "--delay", String(delaySeconds)];
   if (callerSessionId) parts.push("--caller", shellQuote(callerSessionId));
@@ -151,7 +156,7 @@ export default function safeRestartExtension(pi: ExtensionAPI) {
       const cmd: string = event.input.command;
       const dangerous = /systemctl\s+(--user\s+)?restart\s+pi-web(\.service)?/i;
       if (dangerous.test(cmd)) {
-const sessionId = dRestartSessionId(ctx.sessionFile || "");
+        const sessionId = callerSessionId(ctx);
         announceRestart(ctx, 3, "（检测到裸 systemctl 命令，已自动改为安全接力）");
         event.input.command = cmd.replace(dangerous, restartCommand(sessionId, 3));
       }
@@ -160,7 +165,7 @@ const sessionId = dRestartSessionId(ctx.sessionFile || "");
 
   // 3. 斜杠命令 /safe-restart 与 /restart
   const commandHandler = async (_args: string, ctx: ExtensionCommandContext) => {
-const sessionId = dRestartSessionId(ctx.sessionFile || "");
+    const sessionId = callerSessionId(ctx);
     announceRestart(ctx, 3);
     const res = triggerSafeRestart(sessionId, 3);
     if (!res.success) ctx.ui.notify(`触发安全重启失败: ${res.error}`, "error");
@@ -200,7 +205,7 @@ const sessionId = dRestartSessionId(ctx.sessionFile || "");
     ) {
       const delay = params.delaySeconds ?? 3;
       const reason = params.reason || "更新生效";
-const sessionId = dRestartSessionId(ctx.sessionFile || "");
+      const sessionId = callerSessionId(ctx);
 
       announceRestart(ctx, delay, `（原因: ${reason}）`);
       const res = triggerSafeRestart(sessionId, delay);

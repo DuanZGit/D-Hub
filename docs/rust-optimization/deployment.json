@@ -1,0 +1,52 @@
+{
+  "checkedAt": "2026-12-15T15:42:46.582Z",
+  "platform": "linux",
+  "arch": "x64",
+  "packages": [
+    {
+      "name": "@duanz/pi-auto-name",
+      "version": "1.0.6",
+      "coreVersion": "1.0.2",
+      "coreSha256": "6c4e7e90c3785213b0d09bbdd5960180049b81b15e4c914b4c03fa5ac6b988d0",
+      "exports": 23
+    },
+    {
+      "name": "@duanz/pi-d-split",
+      "version": "1.0.7",
+      "coreVersion": "1.0.2",
+      "coreSha256": "6c4e7e90c3785213b0d09bbdd5960180049b81b15e4c914b4c03fa5ac6b988d0",
+      "exports": 23
+    },
+    {
+      "name": "@duanz/pi-pi-web-patch-keeper",
+      "version": "1.0.4",
+      "coreVersion": "1.0.2",
+      "coreSha256": "6c4e7e90c3785213b0d09bbdd5960180049b81b15e4c914b4c03fa5ac6b988d0",
+      "exports": 23
+    },
+    {
+      "name": "@duanz/pi-d-restart",
+      "version": "1.0.8",
+      "coreVersion": "1.0.2",
+      "coreSha256": "6c4e7e90c3785213b0d09bbdd5960180049b81b15e4c914b4c03fa5ac6b988d0",
+      "exports": 23
+    },
+    {
+      "name": "@duanz/pi-webshare",
+      "version": "1.0.3",
+      "coreVersion": "1.0.2",
+      "coreSha256": "6c4e7e90c3785213b0d09bbdd5960180049b81b15e4c914b4c03fa5ac6b988d0",
+      "exports": 23
+    },
+    {
+      "name": "@duanz/pi-d-usage",
+      "version": "1.0.6",
+      "coreVersion": "1.0.2",
+      "coreSha256": "6c4e7e90c3785213b0d09bbdd5960180049b81b15e4c914b4c03fa5ac6b988d0",
+      "exports": 23
+    }
+  ],
+  "settingsOnlyPackagesChanged": true,
+  "serviceBeforeRestart": "MainPID=3914078\nActiveState=active\nSubState=running\n",
+  "pass": true
+}

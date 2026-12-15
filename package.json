@@ -4,6 +4,11 @@
   "private": true,
   "description": "个人的 agent 工具箱：pi 扩展、插件与技能合集（源码仓库，分发包见 npm @duanz/*）。",
   "type": "module",
+  "scripts": {
+    "build:native": "npm --prefix native/pi-rust-core run build",
+    "test": "node --experimental-vm-modules --test tests/*-properties.mjs",
+    "bench": "node scripts/bench-rust-core.mjs"
+  },
   "keywords": [
     "dhub",
     "pi-extensions",

@@ -1,0 +1,28 @@
+{
+  "node": "v26.15.0",
+  "baseline": "c5f4fae",
+  "exitCode": 0,
+  "counts": {
+    "tests": 164,
+    "pass": 157,
+    "fail": 0,
+    "skipped": 7
+  },
+  "binarySha256": "6c4e7e90c3785213b0d09bbdd5960180049b81b15e4c914b4c03fa5ac6b988d0",
+  "skipNames": [
+    "ok 74 - integration/Pi-real-reload-and-session-persistence # SKIP",
+    "ok 75 - integration/HTTP-streaming-followUp-actually-accepted # SKIP",
+    "ok 76 - integration/systemd-cgroup-daemon-survives-restart # SKIP",
+    "ok 77 - integration/d-live-browser-session-reconnect-and-late-completion-DOM # SKIP",
+    "ok 78 - integration/d-live-model-output-target-name-and-CSS-theme # SKIP",
+    "ok 79 - integration/d-usage-real-fs-watch-atomic-replace-and-midnight # SKIP",
+    "ok 80 - integration/d-usage-browser-inject-eject-and-front-end-theme # SKIP"
+  ],
+  "files": [
+    "tests/history-properties.mjs",
+    "tests/host-properties.mjs",
+    "tests/invariant-properties.mjs",
+    "tests/performance-properties.mjs",
+    "tests/usage-startup-properties.mjs"
+  ]
+}

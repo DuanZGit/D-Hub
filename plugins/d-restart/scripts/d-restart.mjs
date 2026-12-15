@@ -68,23 +68,40 @@ function detectPort() {
   return 30142;
 }
 
-// 若会话文件尾部有未闭合的 toolCall，补一条合成的 toolResult，避免重放时模型报 400
+// 沿当前 leaf 的 parent 链查找最后一批 toolCall，只补这条链上仍缺失的结果。
 function fixDanglingToolCall(sessionFile) {
   if (!sessionFile || !fs.existsSync(sessionFile)) return;
   try {
-    const lines = fs.readFileSync(sessionFile, "utf8").trim().split("\n");
-    if (lines.length === 0) return;
-    const lastEntry = JSON.parse(lines[lines.length - 1]);
-    const msg = lastEntry.message;
-    if (msg?.role === "assistant" && Array.isArray(msg.content)) {
-      const toolCalls = msg.content.filter((c) => c.type === "toolCall");
-      if (toolCalls.length > 0) {
-        log(`发现未闭合的 toolCall (${toolCalls.length} 个)，正在为 ${path.basename(sessionFile)} 注入中断保护...`);
-        for (const tc of toolCalls) {
+    const source = fs.readFileSync(sessionFile, "utf8");
+    const entries = source.trim().split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
+    const byId = new Map(entries.filter((e) => e.type !== "session" && e.id).map((e) => [e.id, e]));
+    // SessionManager 以最后一个非 header 条目为 leaf，元数据条目也在 parent 链内。
+    const leaf = entries.findLast((e) => e.type !== "session" && e.id);
+    const results = new Set();
+    const seen = new Set();
+    let entry = leaf;
+    while (entry && !seen.has(entry.id)) {
+      seen.add(entry.id);
+      const msg = entry.message;
+      if (msg?.role === "toolResult") {
+        results.add(msg.toolCallId);
+      } else if (msg?.role === "assistant") {
+        const pending = Array.isArray(msg.content)
+          ? msg.content.filter((c) => c.type === "toolCall" && !results.has(c.id))
+          : [];
+        if (pending.length === 0) return;
+        log(`发现未闭合的 toolCall (${pending.length} 个)，正在为 ${path.basename(sessionFile)} 注入中断保护...`);
+        const ids = new Set(byId.keys());
+        let parentId = leaf.id;
+        const additions = [];
+        for (const tc of pending) {
+          let id;
+          do { id = crypto.randomBytes(4).toString("hex"); } while (ids.has(id));
+          ids.add(id);
           const syntheticResult = {
             type: "message",
-            id: crypto.randomBytes(4).toString("hex"),
-            parentId: lastEntry.id,
+            id,
+            parentId,
             timestamp: new Date().toISOString(),
             message: {
               role: "toolResult",
@@ -100,9 +117,16 @@ function fixDanglingToolCall(sessionFile) {
               timestamp: Date.now(),
             },
           };
-          fs.appendFileSync(sessionFile, JSON.stringify(syntheticResult) + "\n");
+          additions.push(JSON.stringify(syntheticResult));
+          parentId = id;
         }
+        // 一次追加连续链；原文件尾部没有 LF 时先补分隔符，绝不拼接两个 JSON 对象。
+        fs.appendFileSync(sessionFile, (source.endsWith("\n") ? "" : "\n") + additions.join("\n") + "\n");
+        return;
+      } else if (msg || entry.type === "compaction") {
+        return;
       }
+      entry = byId.get(entry.parentId);
     }
   } catch (err) {
     log(`检查 dangling toolCall 失败: ${err.message}`);
@@ -211,29 +235,27 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
   let subagentParentIds = [];
   try {
     const res = await fetch(`${base}/api/agent/running`, { signal: AbortSignal.timeout(3000) });
-    if (res.ok) {
-      const { runningSessionIds = [], subagentsActiveSessionIds = [] } = await res.json();
-      subagentParentIds = subagentsActiveSessionIds || [];
-      for (const id of runningSessionIds) {
-        try {
-          const sRes = await fetch(`${base}/api/agent/${id}?systemPrompt=0`, { signal: AbortSignal.timeout(2000) });
-          if (sRes.ok) {
-            const { state } = await sRes.json();
-            if (state?.isPromptRunning) {
-              activeSessions.push({
-                id,
-                sessionFile: state.sessionFile,
-                isCaller: id === callerSessionId,
-              });
-            }
-          }
-        } catch (err) {
-          log(`读取会话 ${id} 状态失败: ${describeFetchError(err)}`);
-        }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { runningSessionIds = [], subagentsActiveSessionIds = [] } = await res.json();
+    if (![runningSessionIds, subagentsActiveSessionIds].every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string" && id))) {
+      throw new Error("运行中会话清单格式无效");
+    }
+    subagentParentIds = subagentsActiveSessionIds;
+    for (const id of new Set(runningSessionIds)) {
+      const sRes = await fetch(`${base}/api/agent/${id}?systemPrompt=0`, { signal: AbortSignal.timeout(2000) });
+      if (!sRes.ok) throw new Error(`读取会话 ${id} 状态失败: HTTP ${sRes.status}`);
+      const { state } = await sRes.json();
+      if (state?.isPromptRunning) {
+        activeSessions.push({
+          id,
+          sessionFile: state.sessionFile,
+          isCaller: id === callerSessionId || state.sessionId === callerSessionId,
+        });
       }
     }
   } catch (err) {
-    log(`扫描运行中会话出错 (可能服务已断开): ${describeFetchError(err)}`);
+    log(`扫描运行中会话失败，取消重启以保全任务: ${describeFetchError(err)}`);
+    return;
   }
 
   // 1b. 兜底：挂着活跃子代理的父会话即使 isPromptRunning 读不到/为 false 也必须纳入，
@@ -246,13 +268,18 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
       continue;
     }
     let sessionFile;
+    let isCaller = id === callerSessionId;
     try {
       const sRes = await fetch(`${base}/api/agent/${id}?systemPrompt=0`, { signal: AbortSignal.timeout(2000) });
-      if (sRes.ok) sessionFile = (await sRes.json()).state?.sessionFile;
+      if (sRes.ok) {
+        const { state } = await sRes.json();
+        sessionFile = state?.sessionFile;
+        isCaller ||= state?.sessionId === callerSessionId;
+      }
     } catch (err) {
       log(`兜底读取子代理父会话 ${id.slice(0, 8)} 失败: ${describeFetchError(err)}`);
     }
-    activeSessions.push({ id, sessionFile, isCaller: id === callerSessionId, hasActiveSubagent: true });
+    activeSessions.push({ id, sessionFile, isCaller, hasActiveSubagent: true });
     knownIds.add(id);
     log(`兜底纳入子代理父会话 ${id.slice(0, 8)}${sessionFile ? "" : "（未取到 sessionFile，跳过文件修复）"}`);
   }
@@ -262,10 +289,10 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
   // 2. 保存快照
   const dir = path.dirname(STATE_FILE);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(
-    STATE_FILE,
-    JSON.stringify({ timestamp: Date.now(), port, callerSessionId, sessions: activeSessions }, null, 2),
-  );
+  // 固定本次恢复对象；共享路径被另一个 daemon 替换时不能改为恢复它的会话。
+  const snapshot = { runId: crypto.randomBytes(16).toString("hex"), timestamp: Date.now(), port, callerSessionId, sessions: activeSessions };
+  const snapshotText = JSON.stringify(snapshot, null, 2);
+  fs.writeFileSync(STATE_FILE, snapshotText);
 
   // 3. 延迟等待调用方完成响应
   if (delaySeconds > 0) {
@@ -278,7 +305,8 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
     restartService();
     log("重启指令已发出");
   } catch (err) {
-    log(`执行重启失败: ${err.message}`);
+    log(`执行重启失败，保留快照并终止恢复: ${err.message}`);
+    return;
   }
 
   // 5. 轮询等待端口就绪
@@ -304,14 +332,7 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
   log("pi-web 已重新就绪，等待 3 秒缓冲以确保插件与模型池初始化完成...");
   await new Promise((r) => setTimeout(r, 3000));
 
-  // 6. 恢复所有会话
-  let snapshot;
-  try {
-    snapshot = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
-  } catch {
-    snapshot = { sessions: activeSessions };
-  }
-
+  // 6. 恢复本次快照内的所有会话
   let failed = 0;
   for (const s of snapshot.sessions || []) {
     log(`正在恢复会话 ${s.id} (caller: ${s.isCaller})...`);
@@ -351,7 +372,8 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
   // 7. 清理快照（有失败时保留，便于排查）
   if (failed === 0) {
     try {
-      fs.unlinkSync(STATE_FILE);
+      // 只清理自己写下的快照，保留其他 daemon 的恢复现场。
+      if (fs.readFileSync(STATE_FILE, "utf8") === snapshotText) fs.unlinkSync(STATE_FILE);
     } catch {}
   }
   log("=== 安全重启接力完成 ===");

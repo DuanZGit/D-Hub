@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-d-restart",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "D-restart: safe restart for pi-web: snapshot every busy session, restart the service, then wake each session back up so no work is lost.",
   "type": "module",
   "keywords": [
@@ -46,6 +46,6 @@
     "directory": "plugins/d-restart"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.1"
+    "@duanz/pi-rust-core": "^1.0.2"
   }
 }

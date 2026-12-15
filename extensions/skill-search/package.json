@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-skill-search",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "On-demand lookup over all local skills — returns which skill fits and its SKILL.md path, without loading the whole catalog",
   "type": "module",
   "keywords": [
@@ -31,7 +31,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.1"
+    "@duanz/pi-rust-core": "^1.0.2"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

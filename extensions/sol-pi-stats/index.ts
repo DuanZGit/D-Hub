@@ -22,8 +22,8 @@ const KEY = "sol-pi-stats";
 
 type Stats = { inputJson: string };
 
-/** 同一份 ledger 只在 (size, mtime) 变化时重新读取和封装。 */
-const cache = new Map<string, { stamp: string; value: Stats }>();
+/** 同一份 ledger 只在 (size, mtime) 变化时重新读取；价格每次取当前模型。 */
+const cache = new Map<string, { stamp: string; ledger: string }>();
 
 export function collect(ctx: any): Stats | null {
 	try {
@@ -35,16 +35,14 @@ export function collect(ctx: any): Stats | null {
 		const stat = statSync(ledger);
 		const stamp = `${stat.size}:${stat.mtimeMs}`;
 		const hit = cache.get(ledger);
-		if (hit?.stamp === stamp) return hit.value;
+		const contents = hit?.stamp === stamp ? hit.ledger : readFileSync(ledger, "utf8");
+		if (hit?.stamp !== stamp) cache.set(ledger, { stamp, ledger: contents });
 
-		const inputJson = JSON.stringify({
-			ledger: readFileSync(ledger, "utf8"),
+		return { inputJson: JSON.stringify({
+			ledger: contents,
 			inputPrice: Number(ctx?.model?.cost?.input) || 0,
 			cacheReadPrice: Number(ctx?.model?.cost?.cacheRead) || 0,
-		});
-		const value = { inputJson };
-		cache.set(ledger, { stamp, value });
-		return value;
+		}) };
 	} catch {
 		return null;
 	}
@@ -62,7 +60,7 @@ export default function (pi: ExtensionAPI) {
 	const render = (ctx: any) => {
 		try {
 			const text = statusText(collect(ctx));
-			if (text) ctx.ui.setStatus(KEY, text);
+			ctx.ui.setStatus(KEY, text || undefined);
 		} catch {
 			/* ctx stale 或读不到 ledger：下个事件再试 */
 		}

@@ -1,17 +1,13 @@
+use crate::js_compat::{self, Json};
 use serde_json::Value;
 
-/// Converts the JSON serialization of a tool input into the same searchable text
-/// used by the TypeScript extension. `null`/empty input and invalid JSON map to "".
-pub fn skill_trigger_input_strings(input_json: &str) -> String {
-    if input_json.is_empty() {
-        return String::new();
-    }
-
-    match serde_json::from_str::<Value>(input_json) {
-        Ok(Value::Null) => String::new(),
-        Ok(Value::String(value)) => value,
-        Ok(value) => serde_json::to_string(&value).unwrap_or_default(),
-        Err(_) => String::new(),
+/// Same text as the JS inputStrings helper, without requiring valid scalars.
+pub fn skill_trigger_input_utf16(input_json: &str) -> Vec<u16> {
+    let Ok(json) = Json::parse(input_json) else { return Vec::new(); };
+    match &json.value {
+        Value::Null => Vec::new(),
+        Value::String(value) => json.utf16(value),
+        value => json.stringify(value).encode_utf16().collect(),
     }
 }
 
@@ -69,9 +65,7 @@ pub fn skill_trigger_has_allow_marker(raw_input: &str) -> bool {
 }
 
 fn is_js_whitespace(ch: char) -> bool {
-    matches!(ch as u32,
-        0x0009..=0x000D | 0x0020 | 0x00A0 | 0x1680 | 0x2000..=0x200A |
-        0x2028..=0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF)
+    js_compat::is_whitespace(ch)
 }
 
 pub fn skill_trigger_is_gated_tool(tool_name: &str) -> bool {

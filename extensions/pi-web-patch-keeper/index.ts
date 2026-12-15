@@ -77,12 +77,11 @@ async function checkAndReplay() {
 	const output = await runApply();
 	const result = JSON.parse(
 		piWebPatchKeeperParseOutput(JSON.stringify({ phase: "output", output })),
-	) as { applied: number; broken: number; logOutput: string; changed: boolean; pendingNote: string | null };
+	) as { applied: number; broken: number; logOutput: string; pendingNote: string | null };
 	log(`applied=${result.applied} broken=${result.broken} :: ${result.logOutput}`);
 
-	if (result.changed && result.pendingNote) {
-		pendingNote = result.pendingNote;
-	}
+	// Rust 仅在 applied > 0 时生成通知；无变化不覆盖尚未展示的通知。
+	if (result.pendingNote) pendingNote = result.pendingNote;
 }
 
 export default function (pi: ExtensionAPI) {

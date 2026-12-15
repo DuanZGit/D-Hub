@@ -1,29 +1,30 @@
+use crate::js_compat::{self, Json};
+use regex::Regex;
 use serde_json::Value;
+use std::sync::OnceLock;
 
 pub fn human_from_seg(input_json: &str) -> String {
-    let text = serde_json::from_str::<Value>(input_json)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_owned))
+    let text = Json::parse(input_json).ok().and_then(|json|
+        json.value.as_str().map(|text| json.text(text).into_owned()))
         .unwrap_or_else(|| input_json.to_owned());
-    let mut text = text.trim().to_owned();
+    let mut text = js_compat::trim(&text).to_owned();
     if text.is_empty() || is_noise(&text) {
         return String::new();
     }
 
-    // JS 的正则取最后一段非分隔符文本及可选句末标点。
-    let chars: Vec<char> = text.chars().collect();
-    if let Some(last) = chars.iter().rposition(|c| "。！？!?".contains(*c)) {
-        let start = chars[..last].iter().rposition(|c| "。！？!?；;\n".contains(*c)).map_or(0, |i| i + 1);
-        text = chars[start..].iter().collect();
-    } else if let Some(last) = chars.iter().rposition(|c| "；;\n".contains(*c)) {
-        text = chars[last + 1..].iter().collect();
+    // Match the final non-delimiter run and optional sentence punctuation.
+    // Like JS, an empty match falls back to the original text.
+    static LAST_SENTENCE: OnceLock<Regex> = OnceLock::new();
+    let last_sentence = LAST_SENTENCE.get_or_init(|| Regex::new(r"[^。！？!?；;\n]*[。！？!?]?$").unwrap());
+    if let Some(last) = last_sentence.find(&text).filter(|last| !last.is_empty()) {
+        text = last.as_str().to_owned();
     }
-    text = text.trim().to_owned();
+    text = js_compat::trim(&text).to_owned();
     text.retain(|c| !"`*_#>$|\\\"'".contains(c));
-    text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    text = js_compat::collapse_whitespace(&text);
     for prefix in ["我们", "我", "您", "你", "他", "她"] {
         if let Some(rest) = text.strip_prefix(prefix) {
-            text = rest.trim().to_owned();
+            text = js_compat::trim(rest).to_owned();
             break;
         }
     }
@@ -40,23 +41,32 @@ pub fn human_from_seg(input_json: &str) -> String {
 }
 
 pub fn split_long(text: &str, limit: u32) -> Vec<String> {
-    let mut rest = text.trim().to_owned();
-    if rest.is_empty() { return Vec::new(); }
+    let mut rest = js_compat::trim(text);
     let max = (limit as usize).max(1);
     let mut out = Vec::new();
-    while rest.encode_utf16().count() > max {
-        let head: Vec<char> = prefix_utf16(&rest, max).chars().collect();
-        let mut cut = None;
-        for i in (7..head.len()).rev() {
-            if "，,、；;：:。！？!?".contains(head[i]) { cut = Some(i); break; }
+    while !rest.is_empty() {
+        let head = js_compat::prefix(rest, max);
+        if head.len() == rest.len() {
+            out.push(with_terminal_punctuation(rest));
+            break;
         }
-        let cut = cut.unwrap_or_else(|| head.len().saturating_sub(1));
-        let piece = head[..=cut].iter().collect::<String>();
-        let piece = piece.trim_end_matches(|c: char| matches!(c, '，' | ',' | '、' | '；' | ';' | '：' | ':' | ' ' | '\t' | '\n' | '\r'));
+        // A one-unit budget cannot hold an astral scalar. Consume that whole
+        // scalar so the loop always progresses and never cuts an empty slice.
+        let mut cut = if head.is_empty() {
+            rest.chars().next().unwrap().len_utf8()
+        } else { head.len() };
+        let mut units = 0;
+        for (index, ch) in head.char_indices() {
+            if units >= 8 && "，,、；;：:。！？!?".contains(ch) {
+                cut = index + ch.len_utf8();
+            }
+            units += ch.len_utf16();
+        }
+        let piece = rest[..cut].trim_end_matches(|ch: char|
+            "，,、；;：:".contains(ch) || js_compat::is_whitespace(ch));
         out.push(with_terminal_punctuation(piece));
-        rest = suffix_after_utf16(&rest, head[..=cut].iter().map(|c| c.len_utf16()).sum()).trim().to_owned();
+        rest = js_compat::trim(&rest[cut..]);
     }
-    if !rest.is_empty() { out.push(with_terminal_punctuation(&rest)); }
     out
 }
 
@@ -68,15 +78,21 @@ pub fn is_noise(text: &str) -> bool {
         || lower.contains("openviking context")
         || lower.contains("[acp]")
         || contains_compressed_marker(text)
-        || lower.contains("<acp")
+        || lower.match_indices("<acp").any(|(index, _)| lower[index + 4..].chars().next()
+            .map_or(true, |ch| !ch.is_ascii_alphanumeric() && ch != '_'))
         || lower.contains("viking://")
         || contains_user_said_marker(text)
 }
 
 pub fn describe_tool(name: &str, args_json: &str) -> String {
-    let args: Value = serde_json::from_str(args_json).unwrap_or(Value::Null);
+    let json = Json::parse(args_json).ok();
+    let args = json.as_ref().map(|json| &json.value).unwrap_or(&Value::Null);
+    let text = |value: &Value| {
+        let text = js_string(value);
+        json.as_ref().map_or_else(|| text.clone(), |json| json.text(&text).into_owned())
+    };
     if name == "bash" {
-        return bash_intent(args.get("command").map(js_string).unwrap_or_default());
+        return bash_intent(args.get("command").map(text).unwrap_or_default());
     }
     let label = tool_label(name).unwrap_or(name);
     let keys = tool_args(name);
@@ -85,9 +101,9 @@ pub fn describe_tool(name: &str, args_json: &str) -> String {
         if value.is_null() { continue; }
         let mut value = if matches!(*key, "path" | "url" | "uris") {
             let selected = value.as_array().and_then(|a| a.first()).unwrap_or(value);
-            short_name(&js_string(selected))
-        } else { js_string(value) };
-        value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+            short_name(&text(selected))
+        } else { text(value) };
+        value = js_compat::collapse_whitespace(&value);
         if value.encode_utf16().count() > 28 {
             value = format!("{}…", prefix_utf16(&value, 27));
         }
@@ -106,29 +122,18 @@ fn has_terminal_punctuation(text: &str) -> bool {
 }
 
 fn prefix_utf16(text: &str, count: usize) -> String {
-    text.chars().scan(0usize, |units, c| {
-        let width = c.len_utf16();
-        if *units + width > count { None } else { *units += width; Some(c) }
-    }).collect()
+    js_compat::prefix(text, count).to_owned()
 }
 
 fn suffix_utf16(text: &str, count: usize) -> String {
-    let total = text.encode_utf16().count();
-    let skip = total.saturating_sub(count);
-    text.chars().scan(0usize, |units, c| {
-        let start = *units;
-        *units += c.len_utf16();
-        if start >= skip { Some(c) } else { None }
-    }).collect()
-}
-
-fn suffix_after_utf16(text: &str, count: usize) -> String {
-    let mut units = 0usize;
-    text.chars().filter(|character| {
-        let start = units;
-        units += character.len_utf16();
-        start >= count
-    }).collect()
+    let mut units = 0;
+    let mut start = text.len();
+    for (index, ch) in text.char_indices().rev() {
+        units += ch.len_utf16();
+        if units > count { break; }
+        start = index;
+    }
+    text[start..].to_owned()
 }
 
 fn contains_compressed_marker(text: &str) -> bool {

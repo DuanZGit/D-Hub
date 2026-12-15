@@ -44,15 +44,15 @@ fn throttle_result(request: &Value) -> Value {
     let old_at = old_state
         .as_ref()
         .and_then(|state| state.get("at"))
-        .map(js_number)
+        .map(crate::js_number::number)
         .unwrap_or(0.0);
-    let now = request.get("now").map(js_number).unwrap_or(f64::NAN);
+    let now = request.get("now").map(crate::js_number::number).unwrap_or(f64::NAN);
     let interval_hours: f64 = request
         .get("intervalHours")
         .and_then(Value::as_str)
-        .map(|value| js_number(&Value::String(value.to_owned())))
+        .map(|value| crate::js_number::number(&Value::String(value.to_owned())))
         .unwrap_or(6.0);
-    let interval_ms: f64 = (interval_hours * 3_600_000.0).max(0.0);
+    let interval_ms = if interval_hours.is_nan() { f64::NAN } else { interval_hours.max(0.0) * 3_600_000.0 };
     let throttle_elapsed = old_state
         .as_ref()
         .map_or(true, Value::is_null)
@@ -67,8 +67,8 @@ fn throttle_result(request: &Value) -> Value {
 }
 
 fn parse_count_before(text: &str, suffix: &str) -> u64 {
-    text.find(suffix)
-        .and_then(|suffix_start| {
+    text.match_indices(suffix)
+        .find_map(|(suffix_start, _)| {
             let prefix = &text[..suffix_start];
             let digits_start = prefix
                 .char_indices()
@@ -81,21 +81,3 @@ fn parse_count_before(text: &str, suffix: &str) -> u64 {
         })
         .unwrap_or(0)
 }
-
-fn js_number(value: &Value) -> f64 {
-    match value {
-        Value::Null => 0.0,
-        Value::Bool(value) => if *value { 1.0 } else { 0.0 },
-        Value::Number(value) => value.as_f64().unwrap_or(f64::NAN),
-        Value::String(value) => {
-            let trimmed = value.trim();
-            if trimmed.is_empty() {
-                0.0
-            } else {
-                trimmed.parse().unwrap_or(f64::NAN)
-            }
-        }
-        _ => f64::NAN,
-    }
-}
-

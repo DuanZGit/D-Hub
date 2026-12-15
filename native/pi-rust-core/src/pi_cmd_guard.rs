@@ -1,5 +1,6 @@
 use regex::Regex;
 use serde_json::json;
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 struct Rule {
@@ -31,7 +32,7 @@ fn rules() -> &'static [Rule] {
                 alt: "systemctl show <unit> -p EnvironmentFiles（只给文件路径）",
                 // Regex has no look-around. Match the Environment suffix and filter its
                 // immediate successor below to preserve (?!Files).
-                pattern: Regex::new(r"(?-u:\bsystemctl)[\x09-\x0D\x20\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+show(?-u:\b)[^|;&\n]*(?:-p|--property)[= ]*[^|;&\n]*(?-u:\bEnvironment)").unwrap(),
+                pattern: Regex::new(r"(?-u:\bsystemctl)[\x09-\x0D\x20\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+show(?-u:\b)[^|;&\n]*(?:-p|--property)[= ]*[^|;&\n]*(?-u:\bEnvironment\b)").unwrap(),
             },
             Rule {
                 name: "裸 env / printenv",
@@ -119,20 +120,33 @@ fn matches_rule(rule: &Rule, probe: &str) -> bool {
 
 /// Return an empty string to allow the command, or JSON {name,why,alt} to block it.
 pub fn check_command(command: &str) -> String {
-    let probe = strip_quoted(command);
-    for rule in rules() {
+    let probe = if command.contains(['\'', '"']) {
+        Cow::Owned(strip_quoted(command))
+    } else {
+        Cow::Borrowed(command)
+    };
+    for (index, rule) in rules().iter().enumerate() {
         if !matches_rule(rule, &probe) {
             continue;
         }
         // Preserve the env/printenv pipe exemption exactly.
         if rule.name == "裸 env / printenv"
-            && Regex::new(r"\|[\x09-\x0D\x20\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]*(?:cut|head|wc|sort|uniq|awk)(?-u:\b)")
-                .unwrap()
-                .is_match(&probe)
+            && {
+                static PIPE_EXEMPTION: OnceLock<Regex> = OnceLock::new();
+                PIPE_EXEMPTION.get_or_init(|| {
+                    Regex::new(r"\|[\x09-\x0D\x20\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]*(?:cut|head|wc|sort|uniq|awk)(?-u:\b)").unwrap()
+                }).is_match(&probe)
+            }
         {
             continue;
         }
-        return json!({"name": rule.name, "why": rule.why, "alt": rule.alt}).to_string();
+        // Reasons depend only on the immutable rules, not on the command.
+        static BLOCK_REASONS: OnceLock<Vec<String>> = OnceLock::new();
+        return BLOCK_REASONS.get_or_init(|| {
+            rules().iter().map(|rule| {
+                json!({"name": rule.name, "why": rule.why, "alt": rule.alt}).to_string()
+            }).collect()
+        })[index].clone();
     }
     String::new()
 }

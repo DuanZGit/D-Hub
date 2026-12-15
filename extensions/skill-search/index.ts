@@ -65,15 +65,10 @@ function scanRoots(cwd: string): Array<[string, string]> {
 	];
 	// pi 包自带的技能
 	const npm = join(agentDir, "npm", "node_modules");
-	if (existsSync(npm)) {
-		for (const pkg of safeReaddir(npm)) {
-			roots.push(["package", join(npm, pkg, "skills")]);
-			const plugins = join(npm, pkg, "plugins");
-			if (existsSync(plugins)) {
-				for (const plugin of safeReaddir(plugins)) {
-					roots.push(["package", join(plugins, plugin)]);
-				}
-			}
+	for (const pkg of safeReaddir(npm)) {
+		roots.push(["package", join(npm, pkg, "skills")]);
+		for (const plugin of safeReaddir(join(npm, pkg, "plugins"))) {
+			roots.push(["package", join(npm, pkg, "plugins", plugin)]);
 		}
 	}
 	return roots;
@@ -250,14 +245,13 @@ export default function (pi: ExtensionAPI) {
 				};
 			}
 
-			const ranked = (() => {
-				try {
-					const parsed: unknown = JSON.parse(skillSearchRank(JSON.stringify(all), query, limit));
-					return Array.isArray(parsed) ? (parsed as Skill[]) : [];
-				} catch {
-					return [];
-				}
-			})();
+			let ranked: Skill[] = [];
+			try {
+				const parsed: unknown = JSON.parse(skillSearchRank(JSON.stringify(all), query, limit));
+				if (Array.isArray(parsed)) ranked = parsed as Skill[];
+			} catch {
+				// 保留无命中名册作为 native 调用或返回值异常时的兜底。
+			}
 			// 一条都没匹配上时，退回「全量名单」的极简形态，让模型自己挑，
 			// 这比返回空结果再让模型瞎猜要好。
 			const picked = ranked.length > 0 ? ranked : all;

@@ -1,5 +1,6 @@
+use crate::js_compat::Json;
 use napi_derive::napi;
-use serde_json::{from_str, to_string, Value};
+use serde_json::Value;
 use std::cmp::Ordering;
 
 const W_NAME: f64 = 8.0;
@@ -68,20 +69,35 @@ fn query_terms(query: &str) -> Vec<String> {
     terms
 }
 
-fn document_frequencies(skills: &[Value], terms: &[String]) -> Vec<usize> {
-    terms
-        .iter()
-        .map(|term| {
-            skills
-                .iter()
-                .filter(|skill| {
-                    let name = string_field(skill, "name").to_lowercase();
-                    let description = string_field(skill, "description").to_lowercase();
-                    name.contains(term) || description.contains(term)
-                })
-                .count()
-        })
-        .collect()
+struct PreparedSkill {
+    name: String,
+    description_length: usize,
+    // (query term index, hit in name). A description hit is stored only when
+    // the name did not match, preserving the original scoring precedence.
+    hits: Vec<(usize, bool)>,
+}
+
+fn prepare_skills(json: &Json, skills: &[Value], terms: &[String]) -> (Vec<PreparedSkill>, Vec<usize>) {
+    let mut frequencies = vec![0; terms.len()];
+    let prepared = skills.iter().map(|skill| {
+        let name = string_field(skill, "name").to_lowercase();
+        let raw_description = string_field(skill, "description");
+        let description = raw_description.to_lowercase();
+        let mut hits = Vec::new();
+        for (index, term) in terms.iter().enumerate() {
+            let in_name = json.contains(&name, term);
+            if in_name || json.contains(&description, term) {
+                frequencies[index] += 1;
+                hits.push((index, in_name));
+            }
+        }
+        PreparedSkill {
+            name,
+            description_length: json.utf16_len(raw_description),
+            hits,
+        }
+    }).collect();
+    (prepared, frequencies)
 }
 
 fn inverse_document_frequency(df: usize, total: usize) -> f64 {
@@ -97,27 +113,26 @@ fn length_penalty(description_length: usize, average_length: f64) -> f64 {
 }
 
 fn score_skill(
-    skill: &Value,
-    terms: &[String],
+    json: &Json,
+    skill: &PreparedSkill,
     raw_lowered: &str,
     idfs: &[f64],
     average_length: f64,
 ) -> f64 {
-    let name = string_field(skill, "name").to_lowercase();
-    let description = string_field(skill, "description").to_lowercase();
+    let name = &skill.name;
     let mut score = 0.0;
 
-    if !raw_lowered.is_empty() && name == raw_lowered {
+    if !raw_lowered.is_empty() && json.equals(name, raw_lowered) {
         score += 40.0;
-    } else if !raw_lowered.is_empty() && name.contains(raw_lowered) {
+    } else if !raw_lowered.is_empty() && json.contains(name, raw_lowered) {
         score += 15.0;
     }
 
     let mut description_hits = Vec::new();
-    for (index, term) in terms.iter().enumerate() {
-        if name.contains(term) {
+    for &(index, in_name) in &skill.hits {
+        if in_name {
             score += W_NAME * idfs[index];
-        } else if description.contains(term) {
+        } else {
             description_hits.push(idfs[index]);
         }
     }
@@ -125,7 +140,7 @@ fn score_skill(
     description_hits.sort_by(|a, b| b.partial_cmp(a).unwrap_or(Ordering::Equal));
     let description_score: f64 = description_hits.into_iter().take(TOP_DESC_HITS).sum();
     score += W_DESC
-        * length_penalty(string_field(skill, "description").encode_utf16().count(), average_length)
+        * length_penalty(skill.description_length, average_length)
         * description_score;
     score
 }
@@ -135,10 +150,8 @@ fn score_skill(
 /// needed by the existing formatter (name, mode, description, path, source).
 #[napi]
 pub fn skill_search_rank(skills_json: String, query: String, limit: u32) -> String {
-    let skills = match from_str::<Value>(&skills_json) {
-        Ok(Value::Array(skills)) => skills,
-        _ => return "[]".to_owned(),
-    };
+    let Ok(json) = Json::parse(&skills_json) else { return "[]".to_owned(); };
+    let Some(skills) = json.value.as_array() else { return "[]".to_owned(); };
     if skills.is_empty() {
         return "[]".to_owned();
     }
@@ -148,27 +161,27 @@ pub fn skill_search_rank(skills_json: String, query: String, limit: u32) -> Stri
         return "[]".to_owned();
     }
 
-    let frequencies = document_frequencies(&skills, &terms);
+    let (prepared, frequencies) = prepare_skills(&json, skills, &terms);
     let idfs: Vec<f64> = frequencies
         .iter()
         .map(|df| inverse_document_frequency(*df, skills.len()))
         .collect();
-    let average_length = skills
+    let average_length = prepared
         .iter()
-        .map(|skill| string_field(skill, "description").encode_utf16().count() as f64)
+        .map(|skill| skill.description_length as f64)
         .sum::<f64>()
         / skills.len() as f64;
     let raw_lowered = query.to_lowercase();
 
-    let mut ranked: Vec<(usize, f64)> = skills
+    let mut ranked: Vec<(usize, f64)> = prepared
         .iter()
         .enumerate()
-        .map(|(index, skill)| (index, score_skill(skill, &terms, &raw_lowered, &idfs, average_length)))
+        .map(|(index, skill)| (index, score_skill(&json, skill, &raw_lowered, &idfs, average_length)))
         .filter(|(_, score)| *score > 0.0)
         .collect();
     ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(Ordering::Equal));
     ranked.truncate(limit as usize);
 
     let selected: Vec<&Value> = ranked.iter().map(|(index, _)| &skills[*index]).collect();
-    to_string(&selected).unwrap_or_else(|_| "[]".to_owned())
+    json.restore_json(serde_json::to_string(&selected).unwrap_or_else(|_| "[]".to_owned()))
 }

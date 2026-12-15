@@ -75,11 +75,21 @@ function loadState(): StateMap {
 	}
 }
 
-function saveState(state: StateMap) {
+function sameState(a: SessionState | undefined, b: SessionState | undefined): boolean {
+	return a?.count === b?.count && a?.at === b?.at && a?.name === b?.name && a?.pinned === b?.pinned;
+}
+
+/** 同步重读、只替换本会话；迟到的请求不能覆盖本会话的新结果或钉住标记。 */
+function saveState(sessionId: string, next: SessionState, expected: SessionState | undefined): boolean {
 	try {
+		const state = loadState();
+		if (state[sessionId]?.pinned || !sameState(state[sessionId], expected)) return false;
+		state[sessionId] = next;
 		writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+		return true;
 	} catch (error) {
 		log(`state save failed: ${error instanceof Error ? error.message : String(error)}`);
+		return false;
 	}
 }
 
@@ -111,18 +121,17 @@ export default function autoName(pi: ExtensionAPI) {
 			if (ctx.sessionManager.getSessionName()) return;
 			const name = autoNameQuickName(JSON.stringify(ctx.sessionManager.getEntries()), QUICK_NAME_MAX);
 			if (!name) return;
+			const sessionId = process.env.PI_SESSION_ID ?? ctx.sessionManager.getSessionId();
+			const last = sessionId ? loadState()[sessionId] : undefined;
+			if (last?.pinned) return;
 			pi.setSessionName(name);
-			const sessionId = ctx.sessionManager.getSessionId();
 			if (!sessionId) return;
-			const state = loadState();
-			const last = state[sessionId];
-			state[sessionId] = {
+			saveState(sessionId, {
 				count: last?.count ?? 0,
 				at: last?.at ?? 0,
 				name,
 				pinned: last?.pinned,
-			};
-			saveState(state);
+			}, last);
 		} catch (error) {
 			log(`quick name failed: ${error instanceof Error ? error.message : String(error)}`);
 		}
@@ -133,16 +142,14 @@ export default function autoName(pi: ExtensionAPI) {
 		if (!sessionId) return;
 		if (inFlight.has(sessionId)) return;
 
-		const state = loadState();
-		const last = state[sessionId];
+		const last = loadState()[sessionId];
 
 		// 钉住：用户手动改过名，本会话不再自动命名。
 		if (last?.pinned) return;
 
 		const currentName = ctx.sessionManager.getSessionName() ?? "";
 		if (last?.name && currentName && currentName !== last.name) {
-			state[sessionId] = { ...last, pinned: true };
-			saveState(state);
+			saveState(sessionId, { ...last, pinned: true }, last);
 			log(`pinned ${sessionId}: user renamed "${last.name}" -> "${currentName}"`);
 			return;
 		}
@@ -156,14 +163,25 @@ export default function autoName(pi: ExtensionAPI) {
 			const quick = autoNameQuickName(JSON.stringify(ctx.sessionManager.getEntries()), QUICK_NAME_MAX);
 			if (quick) {
 				pi.setSessionName(quick);
-				state[sessionId] = { count: baseline, at: last?.at ?? 0, name: quick, pinned: last?.pinned };
-				saveState(state);
+				saveState(sessionId, { count: baseline, at: last?.at ?? 0, name: quick, pinned: last?.pinned }, last);
 				log(`quick ${sessionId}: "${quick}"`);
 				return;
 			}
 		}
 		if (count - baseline < STEP) return;
 		if (last && Date.now() - last.at < DEBOUNCE_MS) return;
+
+		// POST 会先在宿主设置候选标题再返回；该标题不算手动改名。
+		const stillCurrent = (candidate?: string): boolean => {
+			if (!sameState(loadState()[sessionId], last)) return false;
+			const name = ctx.sessionManager.getSessionName() ?? "";
+			if (name && name !== currentName && name !== candidate) {
+				saveState(sessionId, { count: baseline, at: last?.at ?? 0, name: last?.name, pinned: true }, last);
+				log(`pinned ${sessionId}: user renamed during request to "${name}"`);
+				return false;
+			}
+			return true;
+		};
 
 		inFlight.add(sessionId);
 		try {
@@ -173,36 +191,34 @@ export default function autoName(pi: ExtensionAPI) {
 				return;
 			}
 
+			if (!stillCurrent()) return;
 			const res = await fetch(`http://127.0.0.1:${port}/api/sessions/${sessionId}/auto-name`, {
 				method: "POST",
 				signal: AbortSignal.timeout(95_000),
 			});
 			const body = (await res.json().catch(() => ({}))) as { title?: string; error?: string };
 
-			if (!res.ok || !body.title) {
+			const title = body.title?.trim();
+			if (!stillCurrent(title)) return;
+			if (!res.ok || !title) {
 				log(`fail ${sessionId}: HTTP ${res.status} ${body.error ?? ""}`);
 				// 命名失败不推进基线，下一轮再试；但记时间防止刷屏重试
-				state[sessionId] = { count: baseline, at: Date.now(), name: last?.name, pinned: last?.pinned };
-				saveState(state);
+				saveState(sessionId, { count: baseline, at: Date.now(), name: last?.name, pinned: last?.pinned }, last);
 				return;
 			}
-
-			const title = body.title.trim();
 
 			// 锚定：新标题与旧标题高度相似就保留旧的，避免同主题反复换措辞。
 			if (last?.name && KEEP_SIM > 0) {
 				const score = autoNameSimilarity(last.name, title);
 				if (score >= KEEP_SIM) {
-					if (currentName !== last.name) pi.setSessionName(last.name);
-					state[sessionId] = { count, at: Date.now(), name: last.name, pinned: last?.pinned };
-					saveState(state);
+					if (!saveState(sessionId, { count, at: Date.now(), name: last.name, pinned: last?.pinned }, last)) return;
+					if (ctx.sessionManager.getSessionName() !== last.name) pi.setSessionName(last.name);
 					log(`keep ${sessionId}: ${baseline} -> ${count} sim=${score.toFixed(2)} "${last.name}" (新候选 "${title}")`);
 					return;
 				}
 			}
 
-			state[sessionId] = { count, at: Date.now(), name: title, pinned: last?.pinned };
-			saveState(state);
+			if (!saveState(sessionId, { count, at: Date.now(), name: title, pinned: last?.pinned }, last)) return;
 			log(`ok ${sessionId}: ${baseline} -> ${count} "${title}"`);
 		} catch (error) {
 			log(`error ${sessionId}: ${error instanceof Error ? error.message : String(error)}`);

@@ -76,8 +76,7 @@ function recent7DayKeys(nowSec: number): string[] {
     const d = new Date(base.getTime() - i * 86400000);
     keys.push(localDayKey(d.getTime() / 1000));
   }
-  const cutoffSec = (base.getTime() - 6 * 86400000) / 1000;
-  return Object.assign(keys, { cutoffSec }) as string[];
+  return keys;
 }
 
 function findAgyBinary(): string | null {
@@ -100,10 +99,6 @@ function findAgyBinary(): string | null {
     if (existsSync(cand)) return cand;
   }
   return null;
-}
-
-function parseAgyPayload(raw: any, nowSec: number) {
-  return JSON.parse(dUsageParseAgy(JSON.stringify({ ...raw, nowSec, description: AGY_DESC_ZH })));
 }
 
 async function collectAgy(nowSec: number, prevAgy: any, force: boolean) {
@@ -138,8 +133,9 @@ async function collectAgy(nowSec: number, prevAgy: any, force: boolean) {
       encoding: "utf8",
       maxBuffer: 2 * 1024 * 1024,
     });
-    const parsed = JSON.parse(stdout);
-    return parseAgyPayload(parsed, nowSec);
+    return JSON.parse(dUsageParseAgy(JSON.stringify({
+      ...JSON.parse(stdout), nowSec, description: AGY_DESC_ZH,
+    })));
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     if (prevOk) {
@@ -164,28 +160,14 @@ async function collectAgy(nowSec: number, prevAgy: any, force: boolean) {
 }
 
 async function checkMagpieAlive(): Promise<{ alive: boolean; pid: number | null }> {
-  try {
-    const { stdout } = await execFileAsync("pgrep", ["-x", "magpie"], {
-      timeout: 2000,
-      encoding: "utf8",
-    });
-    const first = stdout.trim().split(/\s+/)[0];
-    if (first && /^\d+$/.test(first)) {
-      return { alive: true, pid: Number(first) };
-    }
-  } catch {
-    // Not exact match; fallback check
+  for (const args of [["-x", "magpie"], ["-f", "(^|/)magpie( |$)"]]) {
     try {
-      const { stdout } = await execFileAsync("pgrep", ["-f", "(^|/)magpie( |$)"], {
-        timeout: 2000,
-        encoding: "utf8",
-      });
+      const { stdout } = await execFileAsync("pgrep", args, { timeout: 2000, encoding: "utf8" });
       const first = stdout.trim().split(/\s+/)[0];
-      if (first && /^\d+$/.test(first)) {
-        return { alive: true, pid: Number(first) };
-      }
+      if (first && /^\d+$/.test(first)) return { alive: true, pid: Number(first) };
+      break; // 仅执行失败才尝试第二种进程匹配，保持原有回退条件。
     } catch {
-      // Not running
+      // Exact-name lookup may miss a script; retry with its command line.
     }
   }
   return { alive: false, pid: null };
@@ -314,7 +296,6 @@ async function* iterJsonlReverse(filePath: string): AsyncGenerator<string> {
 
       // Split on 0x0a ('\n') in reverse
       let end = chunk.length;
-      let firstNewline = -1;
       for (let i = chunk.length - 1; i >= 0; i--) {
         if (chunk[i] === 0x0a) {
           if (i + 1 < end) {
@@ -322,14 +303,9 @@ async function* iterJsonlReverse(filePath: string): AsyncGenerator<string> {
             if (slice) yield slice;
           }
           end = i;
-          firstNewline = i;
         }
       }
-      if (firstNewline === -1) {
-        remainder = chunk;
-      } else {
-        remainder = Buffer.from(chunk.subarray(0, end));
-      }
+      remainder = chunk.subarray(0, end);
     }
     const tail = remainder.toString("utf8").trim();
     if (tail) yield tail;
@@ -387,12 +363,6 @@ async function collectMagpieUsage(usageFile: string, nowSec: number) {
         status: Number(row.status || 200),
       });
 
-      if (row.kind === "routing") {
-        if (rowDay === todayStr) todayRoutingReqs++;
-        continue;
-      }
-
-      // Timestamp parsing and local calendar boundaries stay in JS to preserve Date semantics.
     }
   }
 
@@ -403,12 +373,8 @@ async function collectMagpieUsage(usageFile: string, nowSec: number) {
   })));
 }
 
-function getCacheDir(): string {
-  return join(homedir(), ".cache", "pi-web-usage");
-}
-
 function tryAcquireLock(): (() => void) | null {
-  const cacheDir = getCacheDir();
+  const cacheDir = join(homedir(), ".cache", "pi-web-usage");
   mkdirSync(cacheDir, { recursive: true });
   const lockPath = join(cacheDir, "collector.lock.json");
 
@@ -479,20 +445,22 @@ export async function collectUsage(
   const force = Boolean(options.force);
   const existedBefore = existsSync(paths.dataJsonPath);
 
+  const skipped: CollectSummary = {
+    skipped: true,
+    newlyCreated: false,
+    agyOk: true,
+    agyAvailable: true,
+    magpieAvailable: true,
+    magpieAlive: false,
+    magpieQuotas: 0,
+    outputPath: paths.dataJsonPath,
+  };
+
   if (!force && existedBefore) {
     try {
       const st = statSync(paths.dataJsonPath);
       if (Date.now() - st.mtimeMs < FRESH_SKIP_SEC * 1000) {
-        return {
-          skipped: true,
-          newlyCreated: false,
-          agyOk: true,
-          agyAvailable: true,
-          magpieAvailable: true,
-          magpieAlive: false,
-          magpieQuotas: 0,
-          outputPath: paths.dataJsonPath,
-        };
+        return skipped;
       }
     } catch {
       // Proceed to collect
@@ -500,18 +468,7 @@ export async function collectUsage(
   }
 
   const release = tryAcquireLock();
-  if (!release) {
-    return {
-      skipped: true,
-      newlyCreated: false,
-      agyOk: true,
-      agyAvailable: true,
-      magpieAvailable: true,
-      magpieAlive: false,
-      magpieQuotas: 0,
-      outputPath: paths.dataJsonPath,
-    };
-  }
+  if (!release) return skipped;
 
   try {
     let prev: any = {};
