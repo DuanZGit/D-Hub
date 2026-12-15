@@ -15,6 +15,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { dLiveDescribeTool, dLiveHumanFromSeg, dLiveIsNoise, dLiveSplitLong } from "@duanz/pi-rust-core";
 import { createServer, type ServerResponse } from "node:http";
 import { openSync, readSync, closeSync, statSync, existsSync, watch } from "node:fs";
 import { join } from "node:path";
@@ -145,185 +146,9 @@ function taskOf(ctx: any): string {
   }
 }
 
-// 工具名 → 人话。不调模型，零延迟。
-const TOOL_LABEL: Record<string, string> = {
-  read: "看一眼",
-  write: "写个文件",
-  edit: "改几行",
-  bash: "跑一条命令",
-  grep: "在文件里找",
-  find: "找文件",
-  ls: "看目录",
-  web_search: "上网搜",
-  fetch_content: "打开网页",
-  source_check: "核对说法",
-  get_search_content: "翻搜索结果",
-  d_reach: "上网查一下",
-  d_reach_fetch: "打开链接",
-  d_reach_social: "刷社交平台",
-  d_reach_decide: "看证据下判断",
-  d_reach_quota: "看还剩多少额度",
-  codemode: "连着做几步",
-  Agent: "派人去干",
-  get_subagent_result: "收手下结果",
-  steer_subagent: "给手下补话",
-  TaskCreate: "记个待办",
-  TaskUpdate: "更新待办",
-  TaskList: "看待办",
-  TaskGet: "读待办",
-  TaskClaim: "领一件事",
-  LoopCreate: "挂个定时",
-  LoopList: "看定时",
-  LoopUpdate: "改定时",
-  LoopDelete: "停定时",
-  MonitorCreate: "放后台跑",
-  MonitorList: "看后台进度",
-  MonitorStop: "停后台",
-  safe_restart: "重启服务",
-  d_restart: "重启服务",
-  skill_search: "找有没有现成的办法",
-  openviking_find: "翻记忆",
-  openviking_search: "搜记忆",
-  openviking_read: "读记忆",
-  openviking_remember: "记下来",
-  openviking_write: "写进记忆",
-  openviking_edit: "改记忆",
-  openviking_add_resource: "存份资料",
-  openviking_health: "看记忆好不好使",
-  visual_explainer: "画个解释页",
-  diagram: "画张图",
-  plan_mode_question: "问你怎么选",
-  plan_mode_complete: "交份计划",
-  request_secret: "跟你要个密钥",
-  WorkflowCreate: "搭条流程",
-  WorkflowTransition: "往下推一步",
-  WorkflowRevise: "改流程",
-};
-
-const TOOL_ARG: Record<string, string[]> = {
-  read: ["path"],
-  write: ["path"],
-  edit: ["path"],
-  ls: ["path"],
-  grep: ["pattern"],
-  find: ["pattern"],
-  web_search: ["query"],
-  fetch_content: ["url"],
-  d_reach: ["query"],
-  d_reach_fetch: ["url"],
-  d_reach_social: ["query"],
-  skill_search: ["query"],
-  openviking_search: ["query"],
-  openviking_find: ["query"],
-  openviking_read: ["uris"],
-  openviking_write: ["uri"],
-  openviking_edit: ["uri"],
-  Agent: ["description"],
-  TaskCreate: ["subject"],
-  MonitorCreate: ["description"],
-  visual_explainer: ["topic"],
-};
-
 // bash 的命令翻成人话：这个命令是干嘛的，不是命令长什么样
-const CMD_RULES: Array<[RegExp, string]> = [
-  [/\bsystemctl\s+(restart|reload|try-restart)\b/, "重启服务"],
-  [/\bsystemctl\s+(start|stop|enable|disable)\b/, "起停服务"],
-  [/\bsystemctl\s+status\b/, "查服务状态"],
-  [/\bsystemctl\s+(cat|show)\b/, "看服务配置"],
-  [/\bjournalctl\b/, "翻服务日志"],
-  [/\b(docker|podman)\b/, "动容器"],
-  [/\b(npm|pnpm|yarn|bun)\s+(i|install|add|update)\b/, "装依赖"],
-  [/\bgit\s+(commit|push|pull|checkout|merge|rebase|add)\b/, "动版本记录"],
-  [/\bgit\s+(log|diff|status|show)\b/, "看改了什么"],
-  [/\b(curl|wget|aria2c)\b/, "访问接口"],
-  [/\b(python3?|node|deno|bash|sh)\b\s+[^\s]*\.(py|js|mjs|ts|sh)\b/, "跑脚本"],
-  [/\b(sed\s+-n|head|tail|less|more|cat)\b/, "看文件内容"],
-  [/\b(grep|rg|ag|ack)\b/, "在文件里搜"],
-  [/\b(find|fd)\b/, "找文件"],
-  [/\b(ls|tree|eza|dir)\b/, "看目录"],
-  [/\b(cp|mv|rsync|scp)\b/, "搬文件"],
-  [/\brm\b/, "删东西"],
-  [/\b(chmod|chown|chgrp)\b/, "改权限"],
-  [/\b(ps|top|htop|ss|netstat|lsof|pgrep)\b/, "看进程和端口"],
-  [/\b(df|du|ncdu)\b/, "看磁盘"],
-  [/\bmkdir\b/, "建目录"],
-  [/\b(ssh|scp)\b/, "连远程机器"],
-  [/\b(pip|pip3|apt|apt-get|brew)\b/, "装软件"],
-];
-const CMD_WORDS = new Set([
-  "sudo", "systemctl", "journalctl", "docker", "podman", "curl", "wget", "aria2c",
-  "python3", "python", "node", "deno", "bash", "sh", "sed", "head", "tail", "less",
-  "more", "cat", "grep", "rg", "ag", "ack", "find", "fd", "ls", "tree", "eza", "dir",
-  "cp", "mv", "rsync", "scp", "rm", "chmod", "chown", "chgrp", "ps", "top", "htop",
-  "ss", "netstat", "lsof", "pgrep", "df", "du", "ncdu", "mkdir", "ssh", "pip", "pip3",
-  "apt", "apt-get", "brew", "git", "npm", "pnpm", "yarn", "bun", "echo", "test", "expr",
-  "restart", "reload", "start", "stop", "status", "install", "commit", "push", "pull",
-]);
-
-function baseName(x: string): string {
-  const b = x.split("/").filter(Boolean).pop() || x;
-  return b.replace(/\.(ts|tsx|js|jsx|mjs|cjs|json|md|py|css|html|ya?ml|sh|log|txt|db)$/i, "");
-}
-
-/** 从一条 bash 命令说出「在干什么、在找什么」，不显示命令原文。 */
 export function bashIntent(cmd: unknown): string {
-  const c = String(cmd || "").trim();
-  if (!c) return "跑一条命令";
-  const args = c.split(/[\s|;&<>()]+/).filter(Boolean);
-  // 丢掉重定向目标：>/dev/null 会被当成文件名，播出去就成了「看 null 里的内容」
-  const DEVNULL = /^(?:\/dev\/(?:null|stdout|stderr|zero|fd\/\d+)|\/proc\/self\/fd\/\d+)$/i;
-  const JUNKNAME = /^(?:null|undefined|nil|true|false|nan|\d+)$/i;
-  const rest = args.filter((w) => !/^[-+]/.test(w) && !DEVNULL.test(w));
-
-  // 搜内容：在 X 里找 Y
-  if (/\b(grep|rg|ag|ack)\b/.test(c)) {
-    const pat = rest.find((w) => /^["'].*["']$/.test(w)) || rest.find((w) => !/^(grep|rg|ag|ack)$/.test(w) && !w.includes("/"));
-    const file = rest.filter((w) => /\.[a-z]{2,4}$/i.test(w) && w.includes("."));
-    let p = pat ? pat.replace(/^["']|["']$/g, "") : "";
-    // 正则里带元字符的，别把符号本身当"要找的东西"
-    if (/[\\^$*+?\[\](){}|]/.test(p)) p = "";
-    const f = file.length ? baseName(file[file.length - 1]) : "";
-    // 技术串（英文/路径/缩写）不外漏，只留看得懂的中文关键词
-    var human = function (x: string) { return !!x && /[\u4e00-\u9fa5]{2,}/.test(x) && !/[A-Za-z\/.\\]/.test(x); };
-    if (human(p) && human(f)) return `在${f}里找「${p}」`;
-    if (human(p)) return `找「${p}」`;
-    return "在文件里翻找";
-  }
-  // 访问接口：看路径语义
-  if (/\bcurl\b/.test(c)) {
-    if (/health|ping|status/.test(c)) return "看看服务还活着没";
-    if (/\/live\b/.test(c)) return "接一段实时推送";
-    if (/\/api\//.test(c)) return "试一下接口通不通";
-    if (/login|auth|token/.test(c)) return "试登录";
-    return "访问一个接口";
-  }
-  // 跑脚本：规则版只给个中性占位（不甩英文脚本名），真正目的交给模型版 cmdIntent 说
-  const script = rest.find((w) => /\.(py|js|mjs|ts|sh)$/i.test(w));
-  if (script && /\b(python3?|node|bash|sh|deno)\b/.test(c)) return "跑脚本核对一下……";
-  // 看文件内容：说清哪个文件
-  if (/\b(sed\s+-n|head|tail|less|more|cat)\b/.test(c)) {
-    const f = rest
-      .filter((w) => !/^\/dev\//.test(w))
-      .filter((w) => w.includes("/") || /\.[a-z]{2,4}$/i.test(w))
-      .pop();
-    const n = f ? baseName(f) : "";
-    return n && !JUNKNAME.test(n) ? `看 ${n} 里的内容` : "看文件内容";
-  }
-  // 日志：说清哪个服务
-  if (/\bjournalctl\b/.test(c)) {
-    const svc = rest.filter((w) => /^[a-z][a-z0-9-]{2,}$/i.test(w) && !CMD_WORDS.has(w.toLowerCase())).pop();
-    return svc ? `翻 ${svc} 最近的日志` : "翻服务日志";
-  }
-
-  let label = "";
-  for (const [re, l] of CMD_RULES) {
-    if (re.test(c)) {
-      label = l;
-      break;
-    }
-  }
-  if (!label) return "跑一条命令";
-  return label;
+  return dLiveDescribeTool("bash", JSON.stringify({ command: cmd || "" }));
 }
 
 const CMD_SYS = `你看到的是 AI 助手刚刚执行的一条命令，以及它执行前在想什么。
@@ -633,47 +458,9 @@ function emit(payload: Record<string, unknown>) {
   }
 }
 
-function shortName(p: unknown): string {
-  if (typeof p !== "string" || !p) return "";
-  const stripped = p.replace(/^https?:\/\/[^/]+\//, "");
-  const parts = stripped.split("/").filter(Boolean);
-  const base = parts.slice(-1)[0] || stripped;
-  // 去掉扩展名，少一个技术符号
-  return base.replace(/\.(ts|tsx|js|jsx|mjs|cjs|json|md|py|css|html|ya?ml|sh|db|log)$/i, "");
-}
-
-function describeTool(name: string, args: any): string {
-  if (name === "bash") return bashIntent(args?.command);
-  const label = TOOL_LABEL[name] || name;
-  const keys = TOOL_ARG[name] || [];
-  for (const k of keys) {
-    let v = args?.[k];
-    if (v === undefined || v === null) continue;
-    if (k === "path" || k === "url" || k === "uris") v = shortName(String(Array.isArray(v) ? v[0] : v));
-    let s = String(v).replace(/\s+/g, " ").trim();
-    if (s.length > 28) s = s.slice(0, 27) + "…";
-    // 路径/英文串/缩写不外漏，只拼看得懂的中文
-    if (!/[\u4e00-\u9fa5]/.test(s)) return label;
-    return s ? `${label} ${s}` : label;
-  }
-  return label;
-}
-
 /** 从动手前的中文想法里挑一句能给用户看的人话；挑不出返回空 */
 function humanFromSeg(seg: string): string {
-  let t = String(seg || "").trim();
-  if (!t || isNoise(t)) return "";
-  // 只取最后一句：有句末标点就取那一截，没有就取整段
-  const m = t.match(/[^。！？!?；;\n]*[。！？!?]?\s*$/);
-  t = (m && m[0] ? m[0] : t).trim();
-  t = t.replace(/[`*_#>$|\\]/g, "").replace(/[""'']/g, "").replace(/\s+/g, " ").trim();
-  // 从想法里摘的兜底句去掉句首人称，别冒出「我准备查看…」
-  t = t.replace(/^(我|我们|您|你|他|她)/, "").trim();
-  // 中文太少，或英文/技术符占多数 → 不适合播给用户
-  const zh = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
-  if (zh < 4 || zh * 2 < t.length) return "";
-  if (t.length > 26) t = "…" + t.slice(-25);
-  return /[。！？!?]$/.test(t) ? t : t + "。";
+  return dLiveHumanFromSeg(JSON.stringify(seg));
 }
 
 function shouldCut(s: string): boolean {
@@ -682,34 +469,13 @@ function shouldCut(s: string): boolean {
   return false;
 }
 
-// 系统注入的上下文（压缩块、记忆注入）长得像“思考”，但不是，不能播给用户
-const NOISE =
-  /(CONTEXT BREAKDOWN|COMPRESSED BLOCKS|openviking-context|OpenViking context|\[ACP\]|Compressed m\d|<acp\b|viking:\/\/|User said \(m\d)/i;
 /** 一句太长就按标点切成两句：一行放得下才不用缩字或换行 */
 function splitLong(line: string, max = 22): string[] {
-  let rest = String(line || "").trim();
-  if (!rest) return [];
-  const out: string[] = [];
-  while (rest.length > max) {
-    const head = rest.slice(0, max);
-    let cut = -1;
-    for (let i = head.length - 1; i >= 8; i--) {
-      if ("，,、；;：:。！？!?".includes(head[i])) {
-        cut = i;
-        break;
-      }
-    }
-    if (cut < 0) cut = max - 1;
-    const piece = rest.slice(0, cut + 1).replace(/[，,、；;：:\s]+$/, "");
-    out.push(/[。！？!?]$/.test(piece) ? piece : piece + "。");
-    rest = rest.slice(cut + 1).trim();
-  }
-  if (rest) out.push(/[。！？!?]$/.test(rest) ? rest : rest + "。");
-  return out;
+  return dLiveSplitLong(line, max);
 }
 
 function isNoise(text: string): boolean {
-  return NOISE.test(text);
+  return dLiveIsNoise(text);
 }
 
 function flushSeg(s: Sess, sid: string) {

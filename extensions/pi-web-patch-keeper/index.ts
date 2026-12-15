@@ -16,6 +16,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { piWebPatchKeeperParseOutput } from "@duanz/pi-rust-core";
 import { execFile } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -26,7 +27,7 @@ const APPLY = join(PATCH_DIR, "apply.py");
 const STATE_FILE = join(PATCH_DIR, "keeper-state.json");
 const LOG_FILE = join(PATCH_DIR, "keeper.log");
 
-const INTERVAL_MS = Math.max(0, Number(process.env.PI_WEB_PATCH_INTERVAL_H ?? 6)) * 3600_000;
+const INTERVAL_HOURS = process.env.PI_WEB_PATCH_INTERVAL_H ?? "6";
 
 let pendingNote: string | null = null;
 
@@ -47,33 +48,40 @@ function runApply(): Promise<string> {
 	});
 }
 
-function throttleElapsed(): boolean {
+function throttleDecision() {
+	let state: string | null = null;
 	try {
-		const s = JSON.parse(readFileSync(STATE_FILE, "utf8"));
-		return Date.now() - Number(s.at ?? 0) >= INTERVAL_MS;
+		state = readFileSync(STATE_FILE, "utf8");
 	} catch {
-		return true;
+		// 状态读取失败时按首次检查处理
 	}
+	return JSON.parse(
+		piWebPatchKeeperParseOutput(
+			JSON.stringify({ phase: "throttle", state, now: Date.now(), intervalHours: INTERVAL_HOURS }),
+		),
+	) as { throttleElapsed: boolean; stateAt: number };
 }
 
 async function checkAndReplay() {
 	if (process.env.PI_WEB_PATCH_OFF === "1") return;
 	if (!existsSync(APPLY)) return log("skip: apply.py 不存在");
-	if (!throttleElapsed()) return log("skip: 节流中");
+	const decision = throttleDecision();
+	if (!decision.throttleElapsed) return log("skip: 节流中");
 
 	try {
-		writeFileSync(STATE_FILE, `${JSON.stringify({ at: Date.now() })}\n`, "utf8");
+		writeFileSync(STATE_FILE, `${JSON.stringify({ at: decision.stateAt })}\n`, "utf8");
 	} catch {
 		// 状态写不了就退化成每次都检查，仍然幂等
 	}
 
 	const output = await runApply();
-	const applied = Number(/(\d+) 处替换已处理/.exec(output)?.[1] ?? 0);
-	const broken = Number(/(\d+) 处失效/.exec(output)?.[1] ?? 0);
-	log(`applied=${applied} broken=${broken} :: ${output.trim().replace(/\n/g, " | ")}`);
+	const result = JSON.parse(
+		piWebPatchKeeperParseOutput(JSON.stringify({ phase: "output", output })),
+	) as { applied: number; broken: number; logOutput: string; changed: boolean; pendingNote: string | null };
+	log(`applied=${result.applied} broken=${result.broken} :: ${result.logOutput}`);
 
-	if (applied > 0) {
-		pendingNote = `pi-web 补丁被升级冲掉 ${applied} 处，已自动重放。重启 pi-web 才生效：d_restart`;
+	if (result.changed && result.pendingNote) {
+		pendingNote = result.pendingNote;
 	}
 }
 

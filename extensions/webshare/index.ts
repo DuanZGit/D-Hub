@@ -13,6 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { webshareExtractUrl } from "@duanz/pi-rust-core";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const SCRIPT = join(homedir(), ".pi", "agent", "bin", "share");
@@ -36,12 +37,12 @@ export default function webshare(pi: ExtensionAPI) {
 		try {
 			const out = execFileSync(SCRIPT, argv, { encoding: "utf8", timeout: 30000 });
 			const text = out.trim();
-			const linkMatch = text.match(/https:\/\/share\.duanz\.xin:1218\/\S+/);
-			if (linkMatch) {
-				ctx.ui.notify(`分享链接：${linkMatch[0]}`, "info");
+			const link = webshareExtractUrl(text);
+			if (link) {
+				ctx.ui.notify(`分享链接：${link}`, "info");
 				await pi.sendMessage({
 					customType: "webshare-link",
-					content: `分享链接（公网可访问，用完请 /webshare --rm 删掉）：\n\n${linkMatch[0]}\n\n已分享内容：${argv[0]}`,
+					content: `分享链接（公网可访问，用完请 /webshare --rm 删掉）：\n\n${link}\n\n已分享内容：${argv[0]}`,
 					display: true,
 				});
 			} else {

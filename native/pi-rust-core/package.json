@@ -1,0 +1,27 @@
+{
+  "name": "@duanz/pi-rust-core",
+  "version": "1.0.1",
+  "description": "Rust logic core shared by DuanZ Pi extensions",
+  "license": "MIT",
+  "author": "DuanZ",
+  "type": "commonjs",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "*.node"
+  ],
+  "napi": {
+    "name": "pi_rust_core",
+    "triples": {
+      "defaults": true
+    }
+  },
+  "scripts": {
+    "build": "napi build --platform --release",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^2.18.4"
+  }
+}

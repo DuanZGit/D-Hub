@@ -48,6 +48,18 @@ const exts = {
   "webshare": ["Turn the current session or any file into a public temporary link on your own domain, no size limit", "extensions/webshare", "./index.ts"],
 };
 
+const corePath = "native/pi-rust-core/package.json";
+const core = JSON.parse(readFileSync(corePath, "utf8"));
+core.version = nextVersion("native/pi-rust-core");
+writeFileSync(corePath, JSON.stringify(core, null, 2) + "\n");
+const coreVersion = core.version;
+const cargoPath = "native/pi-rust-core/Cargo.toml";
+const cargoToml = readFileSync(cargoPath, "utf8").replace(
+  /(\[package\][\s\S]*?\nversion = ")[^"]+(")/,
+  `$1${coreVersion}$2`,
+);
+writeFileSync(cargoPath, cargoToml);
+
 let n = 0;
 for (const [name, [desc, dir, entry, extra]] of Object.entries(exts)) {
   const pkg = {
@@ -64,6 +76,7 @@ for (const [name, [desc, dir, entry, extra]] of Object.entries(exts)) {
     pi: extra?.noImage ? { extensions: [entry] } : { extensions: [entry], image: image(name) },
     engines: { node: ">=20" },
   };
+  pkg.dependencies = { ...(pkg.dependencies ?? {}), "@duanz/pi-rust-core": `^${coreVersion}` };
   if (extra?.typebox) {
     pkg.peerDependencies = { "@earendil-works/pi-coding-agent": "*", typebox: "*" };
     pkg.peerDependenciesMeta = {
@@ -83,6 +96,7 @@ dr.version = nextVersion("plugins/d-restart");
 dr.author = "DuanZ";
 dr.homepage = "https://github.com/DuanZGit/D-Hub/tree/master/plugins/d-restart";
 dr.repository = { ...REPO, directory: "plugins/d-restart" };
+dr.dependencies = { ...(dr.dependencies ?? {}), "@duanz/pi-rust-core": `^${coreVersion}` };
 dr.pi = { ...(dr.pi ?? {}), image: image("d-restart") };
 dr.files = ["extensions", "scripts", "README.md", "README.zh-CN.md", "LICENSE"];
 writeFileSync(drPath, JSON.stringify(dr, null, 2) + "\n");

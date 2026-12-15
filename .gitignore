@@ -1,5 +1,9 @@
 node_modules/
 dist/
+/native/pi-rust-core/target/
+/native/pi-rust-core/index.js
+/native/pi-rust-core/index.d.ts
+/native/pi-rust-core/*.node
 *.log
 *.bak-*
 secrets.json

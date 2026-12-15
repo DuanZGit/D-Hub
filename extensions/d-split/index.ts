@@ -15,6 +15,12 @@
  */
 
 import type { ExtensionAPI, ExtensionToolContext } from "@earendil-works/pi-coding-agent";
+import {
+	dSplitChainIndices,
+	dSplitOneLine,
+	dSplitResolveCut,
+	dSplitTimeline,
+} from "@duanz/pi-rust-core";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -78,20 +84,11 @@ function loadSession(file: string): { header: any; entries: Entry[] } {
 	return { header, entries };
 }
 
-/** 从 leaf 沿 parentId 回溯到根，返回正序链和 id 索引。 */
+/** 用 Rust 按 parentId 从 leaf 回溯，返回正序链。 */
 function chainToLeaf(entries: Entry[], leafId: string) {
-	const map = new Map<string, Entry>();
-	for (const e of entries) if (e.id) map.set(e.id, e);
-	const chain: Entry[] = [];
-	const seen = new Set<string>();
-	let cur: string | null | undefined = leafId;
-	while (cur && map.has(cur) && !seen.has(cur)) {
-		seen.add(cur);
-		const entry = map.get(cur)!;
-		chain.push(entry);
-		cur = entry.parentId ?? null;
-	}
-	return { chain: chain.reverse(), map };
+	const nodes = entries.map((entry) => ({ id: entry.id, parentId: entry.parentId }));
+	const indexes = JSON.parse(dSplitChainIndices(JSON.stringify(nodes), leafId)) as number[];
+	return { chain: indexes.map((index) => entries[index]) };
 }
 
 function messageText(entry: Entry): string {
@@ -116,28 +113,27 @@ function messageText(entry: Entry): string {
 }
 
 function oneLine(text: string, max = 80): string {
-	const clean = text
-		.replace(/```[\s\S]*?```/g, " ")
-		.replace(/\[Image:[^\]]*\]/g, " ")
-		.replace(/\s+/g, " ")
-		.trim();
-	return clean.length > max ? `${clean.slice(0, max)}…` : clean;
+	return dSplitOneLine(text, max);
 }
 
 function resolveCut(chain: Entry[], cutAt: string): Entry {
 	const needle = cutAt.trim();
+	const nodes = chain.map((entry) => ({
+		id: entry.id,
+		user: entry.type === "message" && entry.message?.role === "user",
+	}));
+	const result = JSON.parse(dSplitResolveCut(JSON.stringify(nodes), needle)) as {
+		index: number | null;
+		userCount: number;
+	};
 	if (/^\d+$/.test(needle)) {
-		const n = Number(needle);
-		const users = chain.filter(
-			(e) => e.type === "message" && (e as any).message?.role === "user",
-		);
-		const hit = users[n - 1];
-		if (!hit) throw new Error(`当前分支只有 ${users.length} 条用户消息，第 ${n} 条不存在`);
-		return hit;
+		if (result.index === null) {
+			throw new Error(`当前分支只有 ${result.userCount} 条用户消息，第 ${Number(needle)} 条不存在`);
+		}
+		return chain[result.index];
 	}
-	const hit = chain.find((e) => e.id === needle);
-	if (!hit) throw new Error(`entryId ${needle} 不在当前分支上`);
-	return hit;
+	if (result.index === null) throw new Error(`entryId ${needle} 不在当前分支上`);
+	return chain[result.index];
 }
 
 function writeSessionFile(
@@ -156,12 +152,10 @@ function writeSessionFile(
 
 /** 时间轴：只列会进上下文的东西，工具结果只留一行摘要。 */
 function timeline(chain: Entry[]): string {
-	const lines: string[] = [];
-	let seq = 0;
+	const items: Array<{ id: string; role: string; text: string }> = [];
 	for (const e of chain) {
 		if (e.type !== "message" && e.type !== "custom_message" && e.type !== "compaction")
 			continue;
-		seq += 1;
 		let role: string;
 		let text: string;
 		if (e.type === "compaction") {
@@ -185,9 +179,9 @@ function timeline(chain: Entry[]): string {
 				role = kind;
 			}
 		}
-		lines.push(`#${seq} ${e.id} ${role} | ${oneLine(text)}`);
+		items.push({ id: String(e.id ?? ""), role, text });
 	}
-	return lines.slice(-MAX_TIMELINE).join("\n");
+	return dSplitTimeline(JSON.stringify(items), MAX_TIMELINE);
 }
 
 function listWorkspaces(): string {

@@ -10,6 +10,7 @@
  * 避免会话中断或丢失现场。
  */
 
+import { dRestartSessionId } from "@duanz/pi-rust-core";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -84,13 +85,6 @@ function restartCommand(callerSessionId: string, delaySeconds: number): string {
   return parts.join(" ");
 }
 
-function sessionIdOf(sessionFile: string | undefined): string {
-  if (!sessionFile) return "";
-  const base = path.basename(sessionFile).replace(/\.jsonl$/, "");
-  const tail = base.split("_").pop();
-  return tail || base;
-}
-
 // 重启前的可见提示：一次性通知 + 页脚倒计时
 function announceRestart(ctx: ExtensionContext | ExtensionCommandContext, delaySeconds: number, extra = "") {
   const head = `已进入 d-restart 安全重启：预计 ${delaySeconds} 秒后进行重启，重启就绪后自动接续当前会话。`;
@@ -157,7 +151,7 @@ export default function safeRestartExtension(pi: ExtensionAPI) {
       const cmd: string = event.input.command;
       const dangerous = /systemctl\s+(--user\s+)?restart\s+pi-web(\.service)?/i;
       if (dangerous.test(cmd)) {
-        const sessionId = sessionIdOf(ctx.sessionFile);
+const sessionId = dRestartSessionId(ctx.sessionFile || "");
         announceRestart(ctx, 3, "（检测到裸 systemctl 命令，已自动改为安全接力）");
         event.input.command = cmd.replace(dangerous, restartCommand(sessionId, 3));
       }
@@ -166,7 +160,7 @@ export default function safeRestartExtension(pi: ExtensionAPI) {
 
   // 3. 斜杠命令 /safe-restart 与 /restart
   const commandHandler = async (_args: string, ctx: ExtensionCommandContext) => {
-    const sessionId = sessionIdOf(ctx.sessionFile);
+const sessionId = dRestartSessionId(ctx.sessionFile || "");
     announceRestart(ctx, 3);
     const res = triggerSafeRestart(sessionId, 3);
     if (!res.success) ctx.ui.notify(`触发安全重启失败: ${res.error}`, "error");
@@ -206,7 +200,7 @@ export default function safeRestartExtension(pi: ExtensionAPI) {
     ) {
       const delay = params.delaySeconds ?? 3;
       const reason = params.reason || "更新生效";
-      const sessionId = sessionIdOf(ctx.sessionFile);
+const sessionId = dRestartSessionId(ctx.sessionFile || "");
 
       announceRestart(ctx, delay, `（原因: ${reason}）`);
       const res = triggerSafeRestart(sessionId, delay);

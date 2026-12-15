@@ -19,6 +19,7 @@ function collectDirs() {
       if (existsSync(join(ROOT, dir, "package.json"))) dirs.push(dir);
     }
   };
+  pushChildren("native");
   pushChildren("extensions");
   pushChildren("plugins");
   // skills 不发 npm，只在仓库里备份

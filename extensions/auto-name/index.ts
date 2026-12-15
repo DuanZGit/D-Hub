@@ -27,6 +27,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { autoNameCountUsers, autoNameQuickName, autoNameSimilarity } from "@duanz/pi-rust-core";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -99,78 +100,7 @@ async function resolvePort(sessionId: string): Promise<string | null> {
 /** 按会话 id 加锁：A 会话在命名时，B 会话照常可以命名。 */
 const inFlight = new Set<string>();
 
-type LooseEntry = { type?: string; message?: { role?: string; content?: unknown } };
 
-function plainText(content: unknown): string {
-	if (typeof content === "string") return content;
-	if (!Array.isArray(content)) return "";
-	return content
-		.map((part) =>
-			part && typeof part === "object" && (part as { type?: string }).type === "text"
-				? String((part as { text?: string }).text ?? "")
-				: "",
-		)
-		.filter(Boolean)
-		.join(" ");
-}
-
-/** 只认有人类文本的 user/message：工具回灌、空消息、纯图片都不算。 */
-function isCountableUser(entry: LooseEntry): boolean {
-	if (entry?.type !== "message" || entry.message?.role !== "user") return false;
-	return plainText(entry.message.content).trim().length > 0;
-}
-
-function countUserMessages(entries: LooseEntry[]): number {
-	let n = 0;
-	for (const entry of entries) if (isCountableUser(entry)) n += 1;
-	return n;
-}
-
-/** 用第一条用户消息当临时标题：去图片标记、代码块和 Markdown 符号，截前 N 字。 */
-function quickName(entries: LooseEntry[]): string {
-	for (const entry of entries) {
-		if (!isCountableUser(entry)) continue;
-		const raw = plainText(entry.message?.content)
-			.replace(/\[Image:[^\]]*\]/g, " ")
-			.replace(/```[\s\S]*?```/g, " ")
-			.replace(/\s+/g, " ")
-			.trim();
-		if (!raw) continue;
-		if (raw.startsWith("/") && raw.length < 12) continue;
-		return raw.length > QUICK_NAME_MAX
-			? `${raw.slice(0, QUICK_NAME_MAX).trimEnd()}…`
-			: raw;
-	}
-	return "";
-}
-
-/** 归一化：小写，去掉空白、标点和符号，只留字母数字与汉字。 */
-function normalizeTitle(title: string): string {
-	return title.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
-}
-
-/** 字符二元组 Dice 系数：0 = 完全不同，1 = 完全一致。中英文通用。 */
-function similarity(a: string, b: string): number {
-	const left = normalizeTitle(a);
-	const right = normalizeTitle(b);
-	if (!left || !right) return 0;
-	if (left === right) return 1;
-
-	const grams = (text: string) => {
-		const map = new Map<string, number>();
-		for (let i = 0; i < text.length - 1; i += 1) {
-			const gram = text.slice(i, i + 2);
-			map.set(gram, (map.get(gram) ?? 0) + 1);
-		}
-		return map;
-	};
-	const a2 = grams(left);
-	const b2 = grams(right);
-	let overlap = 0;
-	for (const [gram, count] of a2) overlap += Math.min(count, b2.get(gram) ?? 0);
-	const total = left.length - 1 + (right.length - 1);
-	return total <= 0 ? 0 : (2 * overlap) / total;
-}
 
 export default function autoName(pi: ExtensionAPI) {
 	if (process.env.AUTO_NAME_OFF === "1") return;
@@ -179,7 +109,7 @@ export default function autoName(pi: ExtensionAPI) {
 	pi.on("agent_start", (_event, ctx) => {
 		try {
 			if (ctx.sessionManager.getSessionName()) return;
-			const name = quickName(ctx.sessionManager.getEntries() as LooseEntry[]);
+			const name = autoNameQuickName(JSON.stringify(ctx.sessionManager.getEntries()), QUICK_NAME_MAX);
 			if (!name) return;
 			pi.setSessionName(name);
 			const sessionId = ctx.sessionManager.getSessionId();
@@ -217,13 +147,13 @@ export default function autoName(pi: ExtensionAPI) {
 			return;
 		}
 
-		const count = countUserMessages(ctx.sessionManager.getEntries() as LooseEntry[]);
+		const count = autoNameCountUsers(JSON.stringify(ctx.sessionManager.getEntries()));
 		const baseline = last?.count ?? 0;
 
 		// 首轮的 agent_start 常常拿不到条目，补一次临时名。
 		// 只在扩展自己没写过名字时补，避免跟手动清空名字的操作打架。
 		if (!currentName && !last?.name) {
-			const quick = quickName(ctx.sessionManager.getEntries() as LooseEntry[]);
+			const quick = autoNameQuickName(JSON.stringify(ctx.sessionManager.getEntries()), QUICK_NAME_MAX);
 			if (quick) {
 				pi.setSessionName(quick);
 				state[sessionId] = { count: baseline, at: last?.at ?? 0, name: quick, pinned: last?.pinned };
@@ -261,7 +191,7 @@ export default function autoName(pi: ExtensionAPI) {
 
 			// 锚定：新标题与旧标题高度相似就保留旧的，避免同主题反复换措辞。
 			if (last?.name && KEEP_SIM > 0) {
-				const score = similarity(last.name, title);
+				const score = autoNameSimilarity(last.name, title);
 				if (score >= KEEP_SIM) {
 					if (currentName !== last.name) pi.setSessionName(last.name);
 					state[sessionId] = { count, at: Date.now(), name: last.name, pinned: last?.pinned };

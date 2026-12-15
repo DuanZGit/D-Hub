@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-d-live",
-  "version": "1.1.15",
+  "version": "1.1.16",
   "description": "Rewrites the model's thinking and tool calls into plain-language narration, streamed to a floating strip in pi-web",
   "type": "module",
   "keywords": [
@@ -29,5 +29,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@duanz/pi-rust-core": "^1.0.1"
   }
 }

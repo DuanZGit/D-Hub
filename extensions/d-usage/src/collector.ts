@@ -1,3 +1,4 @@
+import { dUsageAggregateMagpie, dUsageParseAgy } from "@duanz/pi-rust-core";
 import { execFile } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { open as openAsync, readFile as readFileAsync } from "node:fs/promises";
@@ -102,91 +103,7 @@ function findAgyBinary(): string | null {
 }
 
 function parseAgyPayload(raw: any, nowSec: number) {
-  const cmdData = raw?.command?.data || raw?.commandData || {};
-  const rawGroups = Array.isArray(cmdData.groups)
-    ? cmdData.groups
-    : (Array.isArray(cmdData.quotaGroups) ? cmdData.quotaGroups : []);
-
-  const groups: any[] = [];
-  let g5h: number | null = null;
-  let gWk: number | null = null;
-  let c5h: number | null = null;
-  let cWk: number | null = null;
-  let minPct: number | null = null;
-
-  for (const g of rawGroups) {
-    const gName = String(g?.name || "Unknown");
-    const gDesc = String(g?.description || "");
-    const rawBuckets = Array.isArray(g?.buckets) ? g.buckets : [];
-    const buckets: any[] = [];
-
-    for (const b of rawBuckets) {
-      const bName = String(b?.name || "");
-      const fracRaw = b?.remaining_fraction ?? b?.remainingFraction;
-      let remPct = 0;
-      let frac = 0;
-      if (typeof fracRaw === "number" && Number.isFinite(fracRaw)) {
-        frac = Math.max(0, Math.min(1, fracRaw));
-        remPct = Math.round(frac * 1000) / 10;
-      }
-
-      const winRaw = String(b?.window || "").toLowerCase();
-      const bLow = bName.toLowerCase();
-      let winType = "other";
-      if (winRaw === "5h" || bLow.includes("five") || bLow.includes("5")) winType = "5h";
-      else if (winRaw === "weekly" || bLow.includes("week")) winType = "weekly";
-
-      const resetRaw = b?.reset_time ?? b?.resetTime;
-      const resetStr = resetRaw ? String(resetRaw) : "";
-      const isEpoch = resetStr.startsWith("1970-01-01");
-
-      buckets.push({
-        id: String(b?.id || `${gName.toLowerCase().includes("gemini") ? "gemini" : "claude"}-${winType}`),
-        name: bName,
-        window: winType,
-        remaining_fraction: Math.round(frac * 1e6) / 1e6,
-        remaining_pct: remPct,
-        reset_time: resetStr,
-        is_epoch_reset: isEpoch,
-      });
-
-      if (minPct === null || remPct < minPct) minPct = remPct;
-      if (gName.toLowerCase().includes("gemini")) {
-        if (winType === "5h") g5h = remPct;
-        else if (winType === "weekly") gWk = remPct;
-      } else if (gName.toLowerCase().includes("claude")) {
-        if (winType === "5h") c5h = remPct;
-        else if (winType === "weekly") cWk = remPct;
-      }
-    }
-
-    const order: Record<string, number> = { "5h": 0, weekly: 1 };
-    buckets.sort((a, b) => (order[a.window] ?? 2) - (order[b.window] ?? 2));
-
-    groups.push({
-      name: gName,
-      description: gDesc,
-      buckets,
-    });
-  }
-
-  return {
-    available: true,
-    ok: true,
-    stale: false,
-    fetched_at: Math.trunc(nowSec),
-    description: AGY_DESC_ZH,
-    description_raw: String(cmdData.description || ""),
-    groups,
-    summary: {
-      gemini_5h: g5h,
-      gemini_weekly: gWk,
-      claude_5h: c5h,
-      claude_weekly: cWk,
-      min_pct: minPct,
-    },
-    error: null,
-  };
+  return JSON.parse(dUsageParseAgy(JSON.stringify({ ...raw, nowSec, description: AGY_DESC_ZH })));
 }
 
 async function collectAgy(nowSec: number, prevAgy: any, force: boolean) {
@@ -430,22 +347,7 @@ async function collectMagpieUsage(usageFile: string, nowSec: number) {
   baseToday.setHours(0, 0, 0, 0);
   const cutoffSec = (baseToday.getTime() - 6 * 86400000) / 1000;
 
-  const dailyMap = new Map<string, { requests: number; input: number; output: number; cache_read: number; cache_write: number; total: number }>();
-  for (const dk of dayKeys) {
-    dailyMap.set(dk, { requests: 0, input: 0, output: 0, cache_read: 0, cache_write: 0, total: 0 });
-  }
-
-  const provToday = new Map<string, { requests: number; input: number; output: number; cache_read: number; cache_write: number; total: number }>();
-  const modelToday = new Map<string, { model: string; provider: string; requests: number; total: number }>();
-  const recentCalls: any[] = [];
-
-  let todayReqs = 0;
-  let todayRoutingReqs = 0;
-  let todayIn = 0;
-  let todayOut = 0;
-  let todayCr = 0;
-  let todayCw = 0;
-  let todayLat = 0;
+  const normalizedRows: any[] = [];
 
   if (existsSync(usageFile)) {
     for await (const line of iterJsonlReverse(usageFile)) {
@@ -465,130 +367,40 @@ async function collectMagpieUsage(usageFile: string, nowSec: number) {
       const rowDay = localDayKey(ts);
       if (!daySet.has(rowDay)) continue;
 
+      const inT = Number(row.in || 0) || 0;
+      const outT = Number(row.out || 0) || 0;
+      const crT = Number(row.cache_read || 0) || 0;
+      const cwT = Number(row.cache_write || 0) || 0;
+      const ms = Number(row.ms || 0) || 0;
+      normalizedRows.push({
+        day: rowDay,
+        time: formatHms(ts),
+        routing: row.kind === "routing",
+        input: inT,
+        output: outT,
+        cacheRead: crT,
+        cacheWrite: cwT,
+        ms,
+        provider: String(row.provider || "unknown"),
+        model: String(row.served || row.model || ""),
+        agent: String(row.agent || "api"),
+        status: Number(row.status || 200),
+      });
+
       if (row.kind === "routing") {
         if (rowDay === todayStr) todayRoutingReqs++;
         continue;
       }
 
-      const inT = Number(row.in || 0) || 0;
-      const outT = Number(row.out || 0) || 0;
-      const crT = Number(row.cache_read || 0) || 0;
-      const cwT = Number(row.cache_write || 0) || 0;
-      const totT = inT + outT + crT + cwT;
-      const ms = Number(row.ms || 0) || 0;
-      const prov = String(row.provider || "unknown");
-      const model = String(row.served || row.model || "");
-
-      const dSlot = dailyMap.get(rowDay)!;
-      dSlot.requests++;
-      dSlot.input += inT;
-      dSlot.output += outT;
-      dSlot.cache_read += crT;
-      dSlot.cache_write += cwT;
-      dSlot.total += totT;
-
-      if (rowDay === todayStr) {
-        todayReqs++;
-        todayIn += inT;
-        todayOut += outT;
-        todayCr += crT;
-        todayCw += cwT;
-        todayLat += ms;
-
-        let pSlot = provToday.get(prov);
-        if (!pSlot) {
-          pSlot = { requests: 0, input: 0, output: 0, cache_read: 0, cache_write: 0, total: 0 };
-          provToday.set(prov, pSlot);
-        }
-        pSlot.requests++;
-        pSlot.input += inT;
-        pSlot.output += outT;
-        pSlot.cache_read += crT;
-        pSlot.cache_write += cwT;
-        pSlot.total += totT;
-
-        const mKey = `${model}\0${prov}`;
-        let mSlot = modelToday.get(mKey);
-        if (!mSlot) {
-          mSlot = { model, provider: prov, requests: 0, total: 0 };
-          modelToday.set(mKey, mSlot);
-        }
-        mSlot.requests++;
-        mSlot.total += totT;
-      }
-
-      if (recentCalls.length < 8) {
-        recentCalls.push({
-          time: formatHms(ts),
-          provider: prov,
-          model,
-          agent: String(row.agent || "api"),
-          in: inT,
-          out: outT,
-          cache_read: crT,
-          ms,
-          status: Number(row.status || 200),
-        });
-      }
+      // Timestamp parsing and local calendar boundaries stay in JS to preserve Date semantics.
     }
   }
 
-  const todayDenom = todayIn + todayCr + todayCw;
-  const todayHit = todayDenom > 0 ? Math.round((todayCr / todayDenom) * 1000) / 10 : 0.0;
-  const todayTotal = todayIn + todayOut + todayCr + todayCw;
-  const avgMs = todayReqs > 0 ? Math.round(todayLat / todayReqs) : 0;
-
-  const byProvider = Array.from(provToday.entries())
-    .map(([provider, st]) => {
-      const denom = st.input + st.cache_read + st.cache_write;
-      const hit = denom > 0 ? Math.round((st.cache_read / denom) * 1000) / 10 : 0.0;
-      return {
-        provider,
-        requests: st.requests,
-        input: st.input,
-        output: st.output,
-        cache_read: st.cache_read,
-        total: st.total,
-        cache_hit_rate: hit,
-      };
-    })
-    .sort((a, b) => b.total - a.total || b.requests - a.requests)
-    .slice(0, 8);
-
-  const byModel = Array.from(modelToday.values())
-    .sort((a, b) => b.total - a.total || b.requests - a.requests)
-    .slice(0, 8);
-
-  const daily7d = dayKeys.map((dk) => {
-    const st = dailyMap.get(dk)!;
-    return {
-      date: dk,
-      label: dk.slice(5),
-      requests: st.requests,
-      input: st.input,
-      output: st.output,
-      cache_read: st.cache_read,
-      total: st.total,
-    };
-  });
-
-  return {
-    today: {
-      requests: todayReqs,
-      routing_requests: todayRoutingReqs,
-      input_tokens: todayIn,
-      output_tokens: todayOut,
-      cache_read_tokens: todayCr,
-      cache_write_tokens: todayCw,
-      total_tokens: todayTotal,
-      cache_hit_rate: todayHit,
-      avg_latency_ms: avgMs,
-    },
-    by_provider_today: byProvider,
-    by_model_today: byModel,
-    daily_7d: daily7d,
-    recent_calls: recentCalls,
-  };
+  return JSON.parse(dUsageAggregateMagpie(JSON.stringify({
+    today: todayStr,
+    dayKeys,
+    rows: normalizedRows,
+  })));
 }
 
 function getCacheDir(): string {

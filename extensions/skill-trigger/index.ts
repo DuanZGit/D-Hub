@@ -28,6 +28,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import * as piRustCore from "@duanz/pi-rust-core";
 
 interface Rule {
 	/** 技能名，用于排障 */
@@ -40,11 +41,6 @@ interface Rule {
 	hint: string;
 }
 
-/** 硬门禁盯死的内置工具：绕过 d-reach 路由表的那两个 */
-const GATED_TOOLS = ["web_search", "fetch_content"] as const;
-
-/** 逃生舱标记：出现在任一输入字段里就放行 */
-const ALLOW_MARKER = /#\s*d-reach\s*:\s*allow/i;
 
 /** 层2 总开关：PI_SKILL_TRIGGER_GATE=off/1/true/no 关闭 */
 const GATE_OFF = /^(1|true|off|no|disabled)$/i.test(
@@ -76,15 +72,43 @@ const reminderCount = new Map<string, number>();
 /** 本会话已经读过哪些 SKILL.md（由 tool_execution_start 观察得到） */
 const skillRead = new Set<string>();
 
-/** 从工具输入里取全部字符串值，用于路径/标记匹配 */
+interface SkillTriggerNativeApi {
+	skillTriggerInputStrings(inputJson: string): string;
+	skillTriggerShouldBlock(
+		toolName: string,
+		rawInput: string,
+		gateOff: boolean,
+		skillAlreadyRead: boolean,
+	): boolean;
+}
+
+const skillTriggerNative = piRustCore as unknown as Partial<SkillTriggerNativeApi>;
+
 function inputStrings(input: unknown): string {
 	if (input == null) return "";
-	if (typeof input === "string") return input;
+	let serialized: string;
 	try {
-		return JSON.stringify(input);
+		serialized = JSON.stringify(input) ?? "";
 	} catch {
 		return "";
 	}
+	return skillTriggerNative.skillTriggerInputStrings?.(serialized) ??
+		(typeof input === "string" ? input : serialized);
+}
+
+function shouldBlock(toolName: string, rawInput: string, skillAlreadyRead: boolean): boolean {
+	if (skillTriggerNative.skillTriggerShouldBlock) {
+		return skillTriggerNative.skillTriggerShouldBlock(
+			toolName,
+			rawInput,
+			GATE_OFF,
+			skillAlreadyRead,
+		);
+	}
+	if (GATE_OFF || (toolName !== "web_search" && toolName !== "fetch_content")) return false;
+	if (toolName === "fetch_content" && !/https?:\/\//i.test(rawInput)) return false;
+	if (/#\s*d-reach\s*:\s*allow/i.test(rawInput)) return false;
+	return !skillAlreadyRead;
 }
 
 export default function (pi: ExtensionAPI) {
@@ -104,28 +128,12 @@ export default function (pi: ExtensionAPI) {
 
 	// ── 层 2：硬门禁 ───────────────────────────────────────────
 	pi.on("tool_call", async (event) => {
-		if (GATE_OFF) return undefined;
-
 		const toolName = event?.toolName;
 		if (typeof toolName !== "string") return undefined;
-		if (!(GATED_TOOLS as readonly string[]).includes(toolName)) return undefined;
 
 		const raw = inputStrings(event.input);
-
-		// 本地资源豁免只对 fetch_content 成立：它的 url 可能指向 file:// 或本地
-		// 图片/视频。web_search 的 query 本来就不含 URL，若也套这条规则，门禁
-		// 会对自己最该管的工具失效（实测踩过：query="siliconflow jev" 被放行）。
-		const localOnly =
-			toolName === "fetch_content" && !/https?:\/\//i.test(raw);
-		if (localOnly) return undefined;
-
-		// 逃生舱：调用方显式声明要走直连
-		if (ALLOW_MARKER.test(raw)) return undefined;
-
-		// 本会话已读过任一受管技能 → 放行
-		for (const rule of RULES) {
-			if (skillRead.has(rule.name)) return undefined;
-		}
+		const skillAlreadyRead = RULES.some((rule) => skillRead.has(rule.name));
+		if (!shouldBlock(toolName, raw, skillAlreadyRead)) return undefined;
 
 		const rule = RULES[0];
 		const reason =

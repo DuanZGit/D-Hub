@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-d-split",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Split a drifted conversation into two sessions at a cut point — the original stays byte-for-byte intact",
   "type": "module",
   "keywords": [
@@ -29,6 +29,9 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@duanz/pi-rust-core": "^1.0.1"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

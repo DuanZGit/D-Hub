@@ -35,6 +35,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { skillSearchRank } from "@duanz/pi-rust-core";
 
 /** 描述截断长度：够模型判断，又不至于把上下文撑大 */
 const DESC_MAX = 200;
@@ -178,94 +179,6 @@ function collectSkills(cwd: string): Skill[] {
 	return skills;
 }
 
-/**
- * 把查询切成检索词：英文按 3+ 字符单词，中文按 2-gram。
- * 中文没有空格，整串匹配太脆——「设计一个落地页」不该只匹配字面包含的。
- */
-function queryTerms(query: string): string[] {
-	const terms = new Set<string>();
-	for (const w of query.toLowerCase().match(/[a-z0-9_-]{3,}/g) ?? []) terms.add(w);
-	for (const run of query.replace(/[^\u4e00-\u9fff]+/g, " ").split(/\s+/)) {
-		for (let i = 0; i + 1 < run.length; i++) terms.add(run.slice(i, i + 2));
-	}
-	return [...terms];
-}
-
-/** 名称命中权重远高于描述：技能名是人挑过的，信号更干净。 */
-const W_NAME = 8;
-const W_DESC = 1.5;
-
-/**
- * 词在技能库里的文档频率。
- *
- * 必须有这个才能压住「长描述偏置」：d-reach 的描述 849 字符，几乎含全了
- * 各类技术词，不加权它会把每次查询都捞进来。df 越大 = 越不值钱。
- */
-function documentFrequencies(skills: Skill[], terms: string[]): Map<string, number> {
-	const df = new Map<string, number>();
-	for (const t of terms) {
-		let n = 0;
-		for (const s of skills) {
-			if (s.name.toLowerCase().includes(t) || s.description.toLowerCase().includes(t)) n++;
-		}
-		df.set(t, n);
-	}
-	return df;
-}
-
-function inverseDocumentFrequency(term: string, df: Map<string, number>, total: number): number {
-	return Math.log(1 + total / (1 + (df.get(term) ?? 0)));
-}
-
-/**
- * BM25 的文档长度归一化。
- *
- * 光有 IDF 不够：长描述天然覆盖更多词，反而靠“命中数量”堆分。实测发现
- * d-reach（描述 849 字符）会篱占每一次查询结果，把真正相关的短描述技能挤掉。
- * 按长度打折后，短描述的技能不再吃亏。
- */
-function lengthPenalty(descriptionLength: number, avgLength: number): number {
-	const K1 = 1.2;
-	const B = 0.75;
-	const dl = Math.max(1, descriptionLength);
-	const avg = Math.max(1, avgLength);
-	return (K1 + 1) / (K1 * (1 - B + (B * dl) / avg) + 1);
-}
-
-/** 描述命中只取 IDF 最高的这么多个：再多就是堆数量，不是相关性 */
-const TOP_DESC_HITS = 4;
-
-function scoreSkill(
-	skill: Skill,
-	terms: string[],
-	raw: string,
-	df: Map<string, number>,
-	total: number,
-	avgLength: number,
-): number {
-	const name = skill.name.toLowerCase();
-	const desc = skill.description.toLowerCase();
-	let score = 0;
-
-	const lowered = raw.toLowerCase();
-	if (lowered && name === lowered) score += 40;
-	else if (lowered && name.includes(lowered)) score += 15;
-
-	// 名称命中不吃长度惩罚：技能名是人挑过的，长度不意味着稀释
-	const descHits: number[] = [];
-	for (const t of terms) {
-		const w = inverseDocumentFrequency(t, df, total);
-		if (name.includes(t)) score += W_NAME * w;
-		else if (desc.includes(t)) descHits.push(w);
-	}
-
-	descHits.sort((a, b) => b - a);
-	const descScore = descHits.slice(0, TOP_DESC_HITS).reduce((a, b) => a + b, 0);
-	score += W_DESC * lengthPenalty(skill.description.length, avgLength) * descScore;
-
-	return score;
-}
-
 export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "skill_search",
@@ -307,8 +220,6 @@ export default function (pi: ExtensionAPI) {
 				};
 			}
 
-			const terms = queryTerms(query);
-
 			// 不带 query：列出全部技能名，让模型自己认领。这是「检索落空」的兜底
 			// ——词法匹配对「写代码时少写点」→ ponytail 这类语义跳跃本来就无能为力，
 			// 与其给错候选，不如把名册摊开。
@@ -339,21 +250,17 @@ export default function (pi: ExtensionAPI) {
 				};
 			}
 
-			const df = documentFrequencies(all, terms);
-			const avgLength =
-				all.reduce((sum, s) => sum + s.description.length, 0) / Math.max(1, all.length);
-			const ranked = all
-				.map((s) => ({
-					skill: s,
-					score: scoreSkill(s, terms, query, df, all.length, avgLength),
-				}))
-				.filter((r) => r.score > 0)
-				.sort((a, b) => b.score - a.score)
-				.slice(0, limit);
-
+			const ranked = (() => {
+				try {
+					const parsed: unknown = JSON.parse(skillSearchRank(JSON.stringify(all), query, limit));
+					return Array.isArray(parsed) ? (parsed as Skill[]) : [];
+				} catch {
+					return [];
+				}
+			})();
 			// 一条都没匹配上时，退回「全量名单」的极简形态，让模型自己挑，
 			// 这比返回空结果再让模型瞎猜要好。
-			const picked = ranked.length > 0 ? ranked.map((r) => r.skill) : all;
+			const picked = ranked.length > 0 ? ranked : all;
 
 			const lines: string[] = [];
 			if (ranked.length > 0) {
