@@ -879,7 +879,7 @@
     var hasAlert = getSubsForView(snap, "paid").some(function (q) { return q.alert && !q.stale; });
 
     if (prefs.compact || isMobile) {
-      var minPct = paidSubsMinPct(snap);
+      var minPct = paidSubsMonthlyAvgPct(snap);
       var badgeTxt = minPct != null ? Math.round(minPct) + "%" : (cur ? fmtCost(cur.cost) : "用量");
       var badgeCol = minPct != null ? toneByPct(minPct) : "var(--text)";
       return svgGaugeIcon() +
@@ -896,21 +896,17 @@
     if (prefs.showSubs && magAvail) {
       var paidSubs = getSubsForView(snap, "paid");
       if (paidSubs.length) {
-        var worstPct = paidSubsMinPct(snap);
-        var worstName = "";
+        var worstPct = paidSubsMonthlyAvgPct(snap);
+        var worstName = "月均";
         var tipLines = [];
         for (var si = 0; si < paidSubs.length; si++) {
           var sq = paidSubs[si];
-          var sp = subQuotaWorstPct(sq);
-          if (sp != null && (worstPct === null || sp <= worstPct)) {
-            worstPct = sp;
-            worstName = sq.name || sq.provider;
-          }
+          var sp = subQuotaMonthlyPct(sq);
           tipLines.push((sq.name || sq.provider) + (sp != null ? " 剩 " + Math.round(sp) + "%" : "") + (sq.alert ? " ⚠" : ""));
         }
         var wCol = toneByPct(worstPct);
         segs.push(
-          '<span class="pwu-pill-grp" title="订阅渠道余量\n' + esc(tipLines.join("\n")) + '">' +
+          '<span class="pwu-pill-grp" title="付费订阅月额度剩余（均值）\n' + esc(tipLines.join("\n")) + '">' +
             '<span class="pwu-pill-lbl">订阅</span>' +
             (worstPct != null
               ? '<span class="pwu-pill-bar pwu-cq-bar"><i style="width:' + Math.max(4, Math.min(100, worstPct)) + '%;background:' + wCol + '"></i></span>' +
@@ -999,11 +995,45 @@
     return min;
   }
 
+  // 付费订阅的“月额度”窗口：排除 5 小时/周 等短窗口，取周期最长的那一档
+  function subQuotaMonthlyWindow(q) {
+    var wins = (q && q.windows) || [];
+    var best = null;
+    var bestScore = -1;
+    for (var i = 0; i < wins.length; i++) {
+      var w = wins[i];
+      if (!w || w.aside || w.free || !w.has_pct) continue;
+      var nm = String(w.name || "");
+      if (/5\s*(小时|hours?)|7\s*(天|days?)|weekly|requests?\s*\/\s*5h/i.test(nm)) continue;
+      var score = 1;
+      if (/月|month/i.test(nm)) score = 100000;
+      var resetMs = w.resets_at ? Date.parse(w.resets_at) : NaN;
+      if (isFinite(resetMs)) score += Math.max(0, resetMs - Date.now()) / 1000;
+      if (score > bestScore) { bestScore = score; best = w; }
+    }
+    return best;
+  }
+
+  function subQuotaMonthlyPct(q) {
+    var w = subQuotaMonthlyWindow(q);
+    return w ? w.remain_pct : null;
+  }
+
+  function paidSubsMonthlyAvgPct(snap) {
+    var paid = getSubsForView(snap, "paid");
+    var sum = 0, n = 0;
+    for (var i = 0; i < paid.length; i++) {
+      var p = subQuotaMonthlyPct(paid[i]);
+      if (p != null) { sum += p; n++; }
+    }
+    return n ? sum / n : null;
+  }
+
   function paidSubsMinPct(snap) {
     var paid = getSubsForView(snap, "paid");
     var min = null;
     for (var i = 0; i < paid.length; i++) {
-      var p = subQuotaWorstPct(paid[i]);
+      var p = subQuotaMonthlyPct(paid[i]);
       if (p != null && (min === null || p < min)) min = p;
     }
     return min;

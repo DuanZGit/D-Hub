@@ -178,14 +178,11 @@ const GATEWAY_TIMEOUT_MS = 4000;
 const FREE_PLAN_WORDS = ["free", "trial", "免费", "试用", "體驗", "体验"];
 // 用户实际付费订阅/套餐的 provider 白名单（面板默认只显示这些）
 const PAID_SUBSCRIPTION_PROVIDERS = new Set([
-  "kiro",
   "minimax-code",
   "minimax-api",
   "commandcode-plan",
-  "dumate",
   "volcengine-plan",
   "openkodo",
-  "codearts",
 ]);
 // 付费订阅列表的置顶顺序（未列出的排在后面）
 const PAID_PIN_ORDER: Record<string, number> = {
