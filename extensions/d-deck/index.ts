@@ -211,7 +211,7 @@ export default function dDeck(pi: ExtensionAPI) {
 			"一卡一事：每个独立分叉一张卡；选项写清代价，推荐项 recommended: true（单选卡只能一个）。",
 			"badge 含义：a 立即做 / b 需权衡 / c 需给信息 / d 你来办。",
 			"灵活用法：卡内可用 compare 表 / subItems / image / gallery / links / macros 搭配；结构化字段不够用时把整篇 deck.py 简写稿塞进 rawSpec，或在卡内用 rawLines 追加任意简写稿行。",
-			"出卡后回复只给 HTML 绝对路径，等用户选择确认后再动手。",
+			"出卡后回复只给决策台的 Markdown 链接（格式 `[打开决策台](/abs/path/to/deck.html)`），不要只写裸路径，等用户选择确认后再动手。",
 		],
 		parameters: Type.Object({
 			title: Type.Optional(Type.String({ description: "页面标题（用 rawSpec 时可不填）" })),
@@ -348,7 +348,7 @@ export default function dDeck(pi: ExtensionAPI) {
 						text:
 							`决策台已生成：${outPath}\n` +
 							`（${mode === "rawSpec" ? "简写稿直通" : `${cards.length} 张卡，${optionCount} 个选项`}；简写稿 ${specPath}）\n` +
-							`回复时只给这个 HTML 绝对路径，等用户选择确认后再动手。` +
+							`回复时只给决策台的 Markdown 链接，如 [打开决策台](${outPath}) ，不要写裸路径或反引号包裹的路径；等用户选择确认后再动手。` +
 							(stdout.trim() ? `\n${stdout.trim()}` : ""),
 					},
 				],

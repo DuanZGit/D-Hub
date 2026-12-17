@@ -10,7 +10,7 @@ description: >-
 
 # d-deck
 
-有岔路就出决策台：写一份简写稿，跑脚本出单文件 HTML，回复只给绝对路径。**不要手写 HTML。**
+有岔路就出决策台：写一份简写稿，跑脚本出单文件 HTML，回复只给该文件的 Markdown 链接（如 `[打开决策台](/abs/path/deck.html)`）。**不要手写 HTML。**
 
 ## 什么时候用
 
@@ -30,7 +30,7 @@ python3 <技能目录>/scripts/deck.py docs/<主题>.deck.md -o docs/<主题>.ht
 ```
 
 不给 `-o` 时输出同名 `.html`。本地图默认缩图内嵌到 HTML，拷走不断图。
-3. 回复只给生成的 HTML 绝对路径，等用户勾选复制提示词回来。
+3. 回复只给生成的 HTML 的 Markdown 链接（如 `[打开决策台](/abs/path/deck.html)`），不要写裸路径，等用户勾选复制提示词回来。
 
 如果宿主提供 `d_deck` 工具（pi 扩展 `@duanz/pi-d-deck`），优先直接调工具，不用写稿跑 bash。
 
