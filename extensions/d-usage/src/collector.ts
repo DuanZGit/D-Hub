@@ -176,6 +176,17 @@ async function checkMagpieAlive(): Promise<{ alive: boolean; pid: number | null 
 const MAGPIE_GATEWAY_DEFAULT = "http://127.0.0.1:3425";
 const GATEWAY_TIMEOUT_MS = 4000;
 const FREE_PLAN_WORDS = ["free", "trial", "免费", "试用", "體驗", "体验"];
+// 用户实际付费订阅/套餐的 provider 白名单（面板默认只显示这些）
+const PAID_SUBSCRIPTION_PROVIDERS = new Set([
+  "kiro",
+  "minimax-code",
+  "minimax-api",
+  "commandcode-plan",
+  "dumate",
+  "volcengine-plan",
+  "openkodo",
+  "codearts",
+]);
 
 // 与 Magpie 自身 FreePlan 判据一致（internal/provider/routing.go）。
 function isFreePlan(plan: unknown): boolean {
@@ -261,6 +272,7 @@ function normalizeMagpieQuota(rawKey: string, q: Record<string, any>, nowSec: nu
   const nonAside = windowsOut.filter((w) => !w.aside);
   const allWindowsFree = nonAside.length > 0 && nonAside.every((w) => w.free);
   const freePlan = isFreePlan(plan) || /free/i.test(prov) || /free/i.test(name) || allWindowsFree;
+  const paid = !freePlan && PAID_SUBSCRIPTION_PROVIDERS.has(prov);
   const alert = !stale && hasAlert;
 
   return {
@@ -277,6 +289,7 @@ function normalizeMagpieQuota(rawKey: string, q: Record<string, any>, nowSec: nu
     stale,
     alert,
     free_plan: freePlan,
+    paid,
     error: q.error || q.readError || "",
     windows: windowsOut,
   };

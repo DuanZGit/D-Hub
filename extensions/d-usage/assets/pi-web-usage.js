@@ -842,8 +842,7 @@
     var cur = getCurrentSessionSummary();
     var piAgg = computePiAggregate();
     var magToday = snap && snap.magpie && snap.magpie.today ? snap.magpie.today : null;
-    var quotas = snap && snap.magpie && Array.isArray(snap.magpie.quotas) ? snap.magpie.quotas : [];
-    var hasAlert = quotas.some(function (q) { return q.alert && !q.stale; });
+    var hasAlert = getSubsForView(snap, "paid").some(function (q) { return q.alert && !q.stale; });
 
     if (prefs.compact || isMobile) {
       var minPct = paidSubsMinPct(snap);
@@ -877,7 +876,7 @@
         }
         var wCol = toneByPct(worstPct);
         segs.push(
-          '<span class="pwu-pill-grp" title="付费订阅余量\n' + esc(tipLines.join("\n")) + '">' +
+          '<span class="pwu-pill-grp" title="订阅渠道余量\n' + esc(tipLines.join("\n")) + '">' +
             '<span class="pwu-pill-lbl">订阅</span>' +
             (worstPct != null
               ? '<span class="pwu-pill-bar pwu-cq-bar"><i style="width:' + Math.max(4, Math.min(100, worstPct)) + '%;background:' + wCol + '"></i></span>' +
@@ -950,7 +949,7 @@
       if (!q) return false;
       if (q.kind === "balance") return false;
       if (q.kind && q.kind !== "subscription" && q.kind !== "plan") return false;
-      if (filter === "paid") return !q.free_plan;
+      if (filter === "paid") return q.paid != null ? q.paid === true : !q.free_plan;
       return true;
     });
   }
@@ -1089,7 +1088,7 @@
     if (paidSubs.length) {
       html += '<div class="pwu-card">' +
         '<div class="pwu-card-hd">' +
-          '<div class="pwu-card-title">付费订阅套餐余量</div>' +
+          '<div class="pwu-card-title">订阅渠道余量</div>' +
           '<span class="pwu-badge pwu-badge-accent">' + paidSubs.length + ' 个</span>' +
         '</div>' +
         '<div class="pwu-grid-2">';
@@ -1099,9 +1098,7 @@
       html += '</div></div>';
     }
 
-    var alerts = (mag && Array.isArray(mag.quotas))
-      ? mag.quotas.filter(function (q) { return q.alert && !q.stale; }).slice(0, 5)
-      : [];
+    var alerts = getSubsForView(snap, "paid").filter(function (q) { return q.alert && !q.stale; }).slice(0, 5);
 
     var magToday = mag && mag.today ? mag.today : null;
     var piToday = piAgg.today;
@@ -1185,9 +1182,9 @@
     var list = getSubsForView(snap, prefs.subsFilter);
     html += '<div class="pwu-card">' +
       '<div class="pwu-card-hd">' +
-        '<div class="pwu-card-title">付费订阅套餐余量（独立单位 · 不混算）</div>' +
+        '<div class="pwu-card-title">订阅渠道余量（独立单位 · 不混算）</div>' +
         '<div class="pwu-seg">' +
-          '<button type="button" data-subs-filter="paid" class="' + (prefs.subsFilter === "paid" ? "is-on" : "") + '">付费 (' + paidCount + ')</button>' +
+          '<button type="button" data-subs-filter="paid" class="' + (prefs.subsFilter === "paid" ? "is-on" : "") + '">付费套餐 (' + paidCount + ')</button>' +
           '<button type="button" data-subs-filter="all" class="' + (prefs.subsFilter === "all" ? "is-on" : "") + '">全部订阅 (' + allCount + ')</button>' +
         '</div>' +
       '</div>';
@@ -1464,7 +1461,7 @@
       activeTab = "overview";
     }
     var tabs = [{ id: "overview", label: "总览" }];
-    if (magAvail) tabs.push({ id: "subs", label: "订阅余量" });
+    if (magAvail) tabs.push({ id: "subs", label: "订阅渠道" });
     tabs.push({ id: "pi", label: "Pi 会话" });
     if (magAvail) tabs.push({ id: "magpie", label: "Magpie 渠道" });
     var tabsHtml = '<div class="pwu-tabs">';
@@ -1497,7 +1494,7 @@
         '<div class="pwu-set-row">' +
           '<span class="pwu-set-lbl">胶囊显示项</span>' +
           '<div class="pwu-chk-row">' +
-            (magAvail ? '<button type="button" class="pwu-chip-btn ' + (prefs.showSubs ? "is-on" : "") + '" data-toggle="showSubs">订阅余量</button>' : '') +
+            (magAvail ? '<button type="button" class="pwu-chip-btn ' + (prefs.showSubs ? "is-on" : "") + '" data-toggle="showSubs">订阅渠道</button>' : '') +
             '<button type="button" class="pwu-chip-btn ' + (prefs.showPi ? "is-on" : "") + '" data-toggle="showPi">Pi 会话</button>' +
             (magAvail ? '<button type="button" class="pwu-chip-btn ' + (prefs.showMagpie ? "is-on" : "") + '" data-toggle="showMagpie">Magpie 今日</button>' : '') +
             '<button type="button" class="pwu-chip-btn ' + (prefs.hideNativeStats ? "is-on" : "") + '" data-toggle="hideNativeStats">隐藏原右上角统计</button>' +
