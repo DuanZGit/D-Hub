@@ -70,17 +70,27 @@ function buildSpec(params: any): string {
 	if (subtitle) {
 		for (const ln of subtitle.split(/\r?\n/)) if (ln.trim()) lines.push(`> ${ln.trim()}`);
 	}
+	const hero = params.hero;
+	if (typeof hero === "string" && hero.trim()) {
+		lines.push(`hero: ${hero.trim()} | `);
+	} else if (hero && typeof hero === "object" && hero.src) {
+		lines.push(`hero: ${String(hero.src).trim()} | ${oneLine(asText(hero.caption))}`);
+	}
+	if (params.record === false) lines.push("record: off");
 
 	const counters: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
 	const cards = Array.isArray(params.cards) ? params.cards : [];
 	if (cards.length === 0) throw new Error("cards 不能为空，至少一张卡");
 
 	for (const card of cards) {
-		const badge = (asText(card.badge) || "b").toLowerCase().slice(0, 1);
+		const rawTitle = oneLine(asText(card.title));
+		const titleBadge = /^([a-dA-D])\d+\b/.exec(rawTitle);
+		const badge = (asText(card.badge) || titleBadge?.[1] || "b").toLowerCase().slice(0, 1);
 		if (!(badge in counters)) {
-			throw new Error(`卡「${asText(card.title)}」的 badge 必须是 a/b/c/d 之一`);
+			throw new Error(`卡「${rawTitle}」的 badge 必须是 a/b/c/d 之一`);
 		}
-		const cardTitle = oneLine(asText(card.title));
+		// 模型有时把徽标编号写进标题（如 "a1 选方案"）；编号已由代码生成，标题里去掉重复前缀
+		const cardTitle = rawTitle.replace(/^[a-dA-D]\d+\s*[·.:：、-]?\s*/, "").trim() || rawTitle;
 		if (!cardTitle) throw new Error("每张卡都要有 title");
 		counters[badge] += 1;
 		lines.push("");
@@ -113,6 +123,8 @@ function buildSpec(params: any): string {
 
 		const ph = asText(card.customPlaceholder);
 		if (ph) lines.push(`ph: ${oneLine(ph)}`);
+		if (card.hideOther === true) lines.push("-other");
+		if (card.hideIgnore === true) lines.push("-ignore");
 
 		const img = card.image;
 		if (typeof img === "string" && img.trim()) {
@@ -158,9 +170,31 @@ function buildSpec(params: any): string {
 			const marker = recommended ? "*" : "-";
 			lines.push(detail ? `${marker} ${label} | ${detail}` : `${marker} ${label}`);
 		}
+		for (const raw of Array.isArray(card.rawLines) ? card.rawLines : []) {
+			const ln = String(raw).trim();
+			if (ln) lines.push(ln);
+		}
 	}
 	lines.push("");
 	return lines.join("\n");
+}
+
+function specFromParams(params: any): string {
+	const raw = asText(params.rawSpec);
+	if (!raw) return buildSpec(params);
+	// 整篇简写稿直通（deck.py 语法）：给模型留完全自由发挥的出口
+	const hasTitle = /^#\s+\S/m.test(raw);
+	if (!hasTitle) {
+		const title = asText(params.title);
+		if (!title) throw new Error("rawSpec 缺少 # 标题，也没传 title");
+		return `# ${oneLine(title)}\n${raw}`;
+	}
+	return raw;
+}
+
+function titleFromSpec(spec: string, fallback: string): string {
+	const m = /^#\s+(.+)$/m.exec(spec);
+	return m && m[1].trim() ? m[1].trim() : fallback;
 }
 
 export default function dDeck(pi: ExtensionAPI) {
@@ -176,18 +210,35 @@ export default function dDeck(pi: ExtensionAPI) {
 			"下一步取决于用户选择时调 d_deck，不要只在回复里列文字选项。",
 			"一卡一事：每个独立分叉一张卡；选项写清代价，推荐项 recommended: true（单选卡只能一个）。",
 			"badge 含义：a 立即做 / b 需权衡 / c 需给信息 / d 你来办。",
+			"灵活用法：卡内可用 compare 表 / subItems / image / gallery / links / macros 搭配；结构化字段不够用时把整篇 deck.py 简写稿塞进 rawSpec，或在卡内用 rawLines 追加任意简写稿行。",
 			"出卡后回复只给 HTML 绝对路径，等用户选择确认后再动手。",
 		],
 		parameters: Type.Object({
-			title: Type.String({ description: "页面标题" }),
+			title: Type.Optional(Type.String({ description: "页面标题（用 rawSpec 时可不填）" })),
 			subtitle: Type.Optional(Type.String({ description: "副标题" })),
 			output: Type.Optional(
 				Type.String({
 					description: "输出 HTML 路径（相对 cwd 或绝对路径）；默认 docs/<标题>.html",
 				}),
 			),
-			cards: Type.Array(
-				Type.Object({
+			hero: Type.Optional(
+				Type.Union([
+					Type.String({ description: "页面顶部大图路径或 URL" }),
+					Type.Object({ src: Type.String(), caption: Type.Optional(Type.String()) }),
+				]),
+			),
+			record: Type.Optional(
+				Type.Boolean({ description: "是否在复制内容末尾附「决策记录」，默认 true；false 关闭" }),
+			),
+			rawSpec: Type.Optional(
+				Type.String({
+					description:
+						"整篇 deck.py 简写稿直通（# 标题 / > 副标题 / ## a1 卡 / multi / cmp / sub / img / gal / link / * 推荐 / - 普通 / +试点 / -other 等）。用了 rawSpec 就忽略 cards；Struct 字段不够用时的自由发挥出口。",
+				}),
+			),
+			cards: Type.Optional(
+				Type.Array(
+					Type.Object({
 					title: Type.String({ description: "卡片标题" }),
 					badge: Type.Optional(
 						Type.String({
@@ -223,6 +274,14 @@ export default function dDeck(pi: ExtensionAPI) {
 						),
 					),
 					customPlaceholder: Type.Optional(Type.String({ description: "自定义输入框提示语" })),
+					hideOther: Type.Optional(Type.Boolean({ description: "隐藏自动追加的「其他（我自己指定）」选项" })),
+					hideIgnore: Type.Optional(Type.Boolean({ description: "隐藏自动追加的「忽略/跳过」选项" })),
+					rawLines: Type.Optional(
+						Type.Array(Type.String(), {
+							description:
+								"追加到该卡的 deck.py 简写稿原始行（进阶：cmp/sub/gal/link/ph/*条/-条/+宏观 等任意语法）",
+						}),
+					),
 					image: Type.Optional(Type.String({ description: "配图路径或 URL" })),
 					gallery: Type.Optional(
 						Type.Array(
@@ -236,6 +295,7 @@ export default function dDeck(pi: ExtensionAPI) {
 					),
 				}),
 			),
+			),
 		}),
 		async execute(
 			_toolCallId: string,
@@ -245,7 +305,7 @@ export default function dDeck(pi: ExtensionAPI) {
 			ctx?: ExtensionToolContext,
 		) {
 			const cwd = ctx?.cwd ? resolve(ctx.cwd) : process.cwd();
-			const spec = buildSpec(params);
+			const spec = specFromParams(params);
 
 			let outPath: string;
 			if (asText(params.output)) {
@@ -253,7 +313,8 @@ export default function dDeck(pi: ExtensionAPI) {
 				outPath = o.endsWith(".html") ? o : `${o}.html`;
 				if (existsSync(outPath)) outPath = uniquePath(outPath.replace(/\.html$/, ""), ".html");
 			} else {
-				outPath = uniquePath(resolve(cwd, "docs", slugify(asText(params.title))), ".html");
+				const title = asText(params.title) || titleFromSpec(spec, "deck");
+				outPath = uniquePath(resolve(cwd, "docs", slugify(title)), ".html");
 			}
 			mkdirSync(dirname(outPath), { recursive: true });
 			const specPath = outPath.replace(/\.html$/, ".deck.md");
@@ -279,18 +340,19 @@ export default function dDeck(pi: ExtensionAPI) {
 				(n: number, c: any) => n + (Array.isArray(c?.options) ? c.options.length : 0),
 				0,
 			);
+			const mode = asText(params.rawSpec) ? "rawSpec" : "structured";
 			return {
 				content: [
 					{
 						type: "text",
 						text:
 							`决策台已生成：${outPath}\n` +
-							`（${cards.length} 张卡，${optionCount} 个选项；简写稿 ${specPath}）\n` +
+							`（${mode === "rawSpec" ? "简写稿直通" : `${cards.length} 张卡，${optionCount} 个选项`}；简写稿 ${specPath}）\n` +
 							`回复时只给这个 HTML 绝对路径，等用户选择确认后再动手。` +
 							(stdout.trim() ? `\n${stdout.trim()}` : ""),
 					},
 				],
-				details: { path: outPath, specPath, cards: cards.length, options: optionCount },
+				details: { path: outPath, specPath, mode, cards: cards.length, options: optionCount },
 			};
 		},
 	});

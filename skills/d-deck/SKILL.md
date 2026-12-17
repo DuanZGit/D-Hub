@@ -34,6 +34,8 @@ python3 <技能目录>/scripts/deck.py docs/<主题>.deck.md -o docs/<主题>.ht
 
 如果宿主提供 `d_deck` 工具（pi 扩展 `@duanz/pi-d-deck`），优先直接调工具，不用写稿跑 bash。
 
+工具的结构化字段：`hero` / `subtitle` / `record`（关掉决策记录）/ `cards[]`，每张卡支持 `badge`、`background`、`multi`、`options`（label/detail/recommended）、`macros`、`compare` 表、`subItems`、`customPlaceholder`、`image`、`gallery`、`links`、`hideOther`、`hideIgnore`、`rawLines`。字段不够用时把整篇简写稿放进 `rawSpec`（或在卡内用 `rawLines` 追加任意语法行），结构不限、模板自带的交互和样式全部照常生效。
+
 ## 简写稿语法
 
 一行一条，按行首识别；其余行算当前卡的背景说明：

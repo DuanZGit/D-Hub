@@ -12,4 +12,6 @@ The extension registers the `d_deck` tool. The model passes structured cards; th
 
 Output goes to `<cwd>/docs/<title>.html` (or an explicit `output` path), plus a sibling `.deck.md` shorthand source.
 
+Flexible input: page-level `hero` / `record`, per-card `compare` tables, `subItems`, `image`, `gallery`, `links`, `macros`, `hideOther` / `hideIgnore`, and `rawLines`. When structured fields are not enough, pass the full `deck.py` shorthand spec in `rawSpec` — style, interactions and copy-prompt behavior still come from the template.
+
 A standalone skill version lives in `skills/d-deck/` for agents without the extension.
