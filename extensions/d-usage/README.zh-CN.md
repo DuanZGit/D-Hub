@@ -4,7 +4,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/d-usage.png" alt="d-usage cover" width="880"></p>
 
-<p align="center"><strong>为 pi-web 顶部工具栏提供全量用量胶囊与主题自适应弹窗</strong><br><sub>AGY 配额 · Pi 会话/7日总览 · Magpie 渠道 · 零外部定时任务 · 自愈注入 · 无损卸载</sub></p>
+<p align="center"><strong>为 pi-web 顶部工具栏提供全量用量胶囊与主题自适应弹窗</strong><br><sub>Magpie 付费订阅余量 · Pi 会话/7日总览 · Magpie 渠道 · 零外部定时任务 · 自愈注入 · 无损卸载</sub></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@duanz/pi-d-usage"><img src="https://img.shields.io/npm/v/@duanz%2Fpi-d-usage.svg?style=flat-square" alt="npm"></a>
@@ -24,7 +24,7 @@
 d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内置纯 Node 后台采集器，装上即用：
 
 1. **当前会话 & 7 日汇总**：所有 `pi-web` 用户默认可用，实时读当前会话上下文 / Token / 花费 / 缓存命中率，并汇总 7 日趋势。
-2. **AGY 配额**：若本机存在 `agy` CLI（或 `AGY_BIN`），自动启用 5 小时窗口 & 周限额环形进度与重置倒计时。
+2. **付费订阅余量**：从本地网关 `/v1/magpie/quotas` 读取 Magpie 的付费订阅/套餐余量（各窗口百分比、余额、重置倒计时），失败时回退读取 `~/.config/magpie/quotas.json`。
 3. **Magpie 渠道**：若本机存在 `~/.config/magpie`（或 `MAGPIE_CONFIG_DIR`），自动启用渠道余额预警与 7 日网关吞吐。
 
 ## 特性
@@ -37,7 +37,7 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 
 弹窗把四类用量摊在同一屏，全部自适应浅色 / 深色主题。深色为主展示，浅色版本折叠收纳。
 
-**总览**：AGY 配额环形表盘 + 当前 Pi 会话 + 全平台今日吞吐
+**总览**：付费订阅套餐余量卡片 + 当前 Pi 会话 + 全平台今日吞吐
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
@@ -49,7 +49,7 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
 </p>
 
-**AGY 配额**：5 小时窗口与周限额明细，含重置时间与倒计时
+**订阅余量**：Magpie 付费订阅/套餐各窗口余量、余额、重置时间与倒计时
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
@@ -106,6 +106,7 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 | --- | --- |
 | `PI_WEB_DIR` | 手动指定 `@agegr/pi-web` 安装目录（默认自动探测 `PATH`、全局 `node_modules` 等） |
 | `AGY_BIN` | 手动指定 `agy` CLI 路径（默认查 `~/.local/bin/agy` 与 `PATH`） |
+| `MAGPIE_GATEWAY_URL` | 覆盖 Magpie 网关地址（默认 `http://127.0.0.1:3425`） |
 | `MAGPIE_CONFIG_DIR` | 手动指定 Magpie 配置目录（默认 `~/.config/magpie`） |
 
 ## License

@@ -4,7 +4,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/d-usage.png" alt="d-usage cover" width="880"></p>
 
-<p align="center"><strong>All-in-one usage pill & theme-adaptive popover for the pi-web top bar</strong><br><sub>AGY quotas · Pi sessions & 7-day summary · Magpie channels · Built-in Node collector · Self-healing · Clean eject</sub></p>
+<p align="center"><strong>All-in-one usage pill & theme-adaptive popover for the pi-web top bar</strong><br><sub>Magpie paid subscription quotas · Pi sessions & 7-day summary · Magpie channels · Built-in Node collector · Self-healing · Clean eject</sub></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@duanz/pi-d-usage"><img src="https://img.shields.io/npm/v/@duanz%2Fpi-d-usage.svg?style=flat-square" alt="npm"></a>
@@ -24,7 +24,7 @@ Checking remaining quota, current context usage, or recent spending during a ses
 d-usage embeds an adaptive usage pill and multi-tab popover directly into the `pi-web` top bar, backed by a built-in pure Node collector:
 
 1. **Pi sessions & 7-day trends**: Works out of the box on any `pi-web` setup for current session tokens, context usage, cost, cache hit rate, and 7-day session totals.
-2. **AGY quotas**: Automatically unlocks 5-hour & weekly quota gauges and reset timers when the `agy` CLI (or `AGY_BIN`) is available.
+2. **Paid subscription quotas**: Reads Magpie's paid subscription/plan quotas (subscription windows, balances, reset countdowns) from the local gateway `/v1/magpie/quotas`, falling back to `~/.config/magpie/quotas.json`.
 3. **Magpie channels**: Automatically unlocks channel balances & 7-day gateway stats when `~/.config/magpie` (or `MAGPIE_CONFIG_DIR`) exists.
 
 ## Features
@@ -37,7 +37,7 @@ d-usage embeds an adaptive usage pill and multi-tab popover directly into the `p
 
 The popover lays out four usage domains on one panel and follows both light and dark themes. Dark is shown by default; light versions are collapsed.
 
-**Overview**: AGY quota dials + the current Pi session + today's platform-wide throughput
+**Overview**: paid subscription quota cards + the current Pi session + today's platform-wide throughput
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
@@ -49,7 +49,7 @@ The popover lays out four usage domains on one panel and follows both light and 
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
 </p>
 
-**AGY quota**: 5-hour window and weekly limit breakdown with reset times and countdowns
+**Subscription quotas**: paid Magpie subscription/plan windows with remaining %, balances, reset times and countdowns
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
@@ -106,6 +106,7 @@ The popover lays out four usage domains on one panel and follows both light and 
 | --- | --- |
 | `PI_WEB_DIR` | Override `@agegr/pi-web` installation directory |
 | `AGY_BIN` | Override path to `agy` CLI |
+| `MAGPIE_GATEWAY_URL` | Override Magpie gateway base URL (default `http://127.0.0.1:3425`) |
 | `MAGPIE_CONFIG_DIR` | Override Magpie config directory (default `~/.config/magpie`) |
 
 ## License

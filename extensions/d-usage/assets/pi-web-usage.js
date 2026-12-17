@@ -1,7 +1,7 @@
 /* pi-web-usage —— Pi-Web 顶栏全量用量胶囊 & 主题自适应可视化面板
  *
  * 聚合数据源：
- *   1. /pi-web-usage-data.json  (AGY 订阅配额 + Magpie 网关今日/7日统计与渠道额度)
+ *   1. /pi-web-usage-data.json  (Magpie 付费订阅套餐余量 + 网关今日/7日统计与渠道额度)
  *   2. /api/sessions & /api/sessions/stats (Pi-Web 会话与近 7 天全站用量)
  *   3. 顶栏原生 Session info 按钮 title (当前会话实时流式 Token / 花费 / 上下文占比)
  *
@@ -22,11 +22,12 @@
   var DEFAULT_PREFS = {
     pos: "right",          // "left" | "center" | "right"
     compact: false,        // false | true
-    showAgy: true,
+    showSubs: true,
     showPi: true,
     showMagpie: true,
     hideNativeStats: false,
-    tab: "overview",       // "overview" | "agy" | "pi" | "magpie"
+    tab: "overview",       // "overview" | "subs" | "pi" | "magpie"
+    subsFilter: "paid",    // "paid" | "all"
     magpieFilter: "active",// "active" | "alert" | "all"
     showSettings: false
   };
@@ -38,8 +39,11 @@
       var parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== "object") return Object.assign({}, DEFAULT_PREFS);
       var out = Object.assign({}, DEFAULT_PREFS, parsed);
+      if (parsed.showSubs === undefined && parsed.showAgy !== undefined) out.showSubs = parsed.showAgy;
       if (out.pos !== "left" && out.pos !== "center" && out.pos !== "right") out.pos = "right";
-      if (["overview", "agy", "pi", "magpie"].indexOf(out.tab) === -1) out.tab = "overview";
+      if (out.tab === "agy") out.tab = "subs";
+      if (["overview", "subs", "pi", "magpie"].indexOf(out.tab) === -1) out.tab = "overview";
+      if (["paid", "all"].indexOf(out.subsFilter) === -1) out.subsFilter = "paid";
       if (["active", "alert", "all"].indexOf(out.magpieFilter) === -1) out.magpieFilter = "active";
       return out;
     } catch (e) {
@@ -835,7 +839,6 @@
   // ── 渲染顶栏胶囊（折叠态） ────────────────────────────────
   function renderPillHtml(isMobile) {
     var snap = state.snapshot;
-    var agySum = snap && snap.agy && snap.agy.ok ? snap.agy.summary : null;
     var cur = getCurrentSessionSummary();
     var piAgg = computePiAggregate();
     var magToday = snap && snap.magpie && snap.magpie.today ? snap.magpie.today : null;
@@ -843,7 +846,7 @@
     var hasAlert = quotas.some(function (q) { return q.alert && !q.stale; });
 
     if (prefs.compact || isMobile) {
-      var minPct = agySum && agySum.min_pct != null ? agySum.min_pct : null;
+      var minPct = paidSubsMinPct(snap);
       var badgeTxt = minPct != null ? Math.round(minPct) + "%" : (cur ? fmtCost(cur.cost) : "用量");
       var badgeCol = minPct != null ? toneByPct(minPct) : "var(--text)";
       return svgGaugeIcon() +
@@ -855,33 +858,36 @@
     var segs = [];
     segs.push(svgGaugeIcon());
 
-    var agyAvail = !(snap && snap.agy && snap.agy.available === false);
     var magAvail = !(snap && snap.magpie && snap.magpie.available === false);
 
-    if (prefs.showAgy && agyAvail) {
-      if (agySum) {
-        var gPct = agySum.gemini_5h != null && agySum.gemini_weekly != null
-          ? Math.min(agySum.gemini_5h, agySum.gemini_weekly)
-          : (agySum.gemini_5h != null ? agySum.gemini_5h : agySum.gemini_weekly);
-        var cPct = agySum.claude_5h != null && agySum.claude_weekly != null
-          ? Math.min(agySum.claude_5h, agySum.claude_weekly)
-          : (agySum.claude_5h != null ? agySum.claude_5h : agySum.claude_weekly);
-        var gCol = toneByPct(gPct);
-        var cCol = toneByPct(cPct);
+    if (prefs.showSubs && magAvail) {
+      var paidSubs = getSubsForView(snap, "paid");
+      if (paidSubs.length) {
+        var worstPct = paidSubsMinPct(snap);
+        var worstName = "";
+        var tipLines = [];
+        for (var si = 0; si < paidSubs.length; si++) {
+          var sq = paidSubs[si];
+          var sp = subQuotaWorstPct(sq);
+          if (sp != null && (worstPct === null || sp <= worstPct)) {
+            worstPct = sp;
+            worstName = sq.name || sq.provider;
+          }
+          tipLines.push((sq.name || sq.provider) + (sp != null ? " 剩 " + Math.round(sp) + "%" : "") + (sq.alert ? " ⚠" : ""));
+        }
+        var wCol = toneByPct(worstPct);
         segs.push(
-          '<span class="pwu-pill-grp">' +
-            '<span class="pwu-pill-lbl">G</span>' +
-            '<span class="pwu-pill-bar pwu-cq-bar"><i style="width:' + Math.max(4, Math.min(100, gPct || 0)) + '%;background:' + gCol + '"></i></span>' +
-            '<span style="color:' + gCol + ';font-weight:600">' + (gPct != null ? Math.round(gPct) + "%" : "—") + '</span>' +
-            '<span class="pwu-pill-grp pwu-cq-agy-c" style="margin-left:2px">' +
-              '<span class="pwu-pill-lbl">C</span>' +
-              '<span class="pwu-pill-bar pwu-cq-bar"><i style="width:' + Math.max(4, Math.min(100, cPct || 0)) + '%;background:' + cCol + '"></i></span>' +
-              '<span style="color:' + cCol + ';font-weight:600">' + (cPct != null ? Math.round(cPct) + "%" : "—") + '</span>' +
-            '</span>' +
+          '<span class="pwu-pill-grp" title="付费订阅余量\n' + esc(tipLines.join("\n")) + '">' +
+            '<span class="pwu-pill-lbl">订阅</span>' +
+            (worstPct != null
+              ? '<span class="pwu-pill-bar pwu-cq-bar"><i style="width:' + Math.max(4, Math.min(100, worstPct)) + '%;background:' + wCol + '"></i></span>' +
+                '<span style="color:' + wCol + ';font-weight:600">' + Math.round(worstPct) + '%</span>'
+              : '<span style="color:var(--text)">' + paidSubs.length + '</span>') +
+            (worstName ? '<span class="pwu-pill-grp pwu-cq-agy-c" style="margin-left:2px;color:var(--text-dim)">' + esc(worstName) + '</span>' : '') +
           '</span>'
         );
       } else {
-        segs.push('<span class="pwu-pill-grp"><span class="pwu-pill-lbl">AGY</span><span>' + (state.snapshotStatus === 404 ? "待重启" : "…") + '</span></span>');
+        segs.push('<span class="pwu-pill-grp"><span class="pwu-pill-lbl">订阅</span><span>' + (state.snapshotStatus === 404 ? "待重启" : "…") + '</span></span>');
       }
     }
 
@@ -933,50 +939,91 @@
     if (state.snapshotError && !state.snapshot) {
       return '<div class="pwu-notice">快照加载异常：' + esc(state.snapshotError) + '</div>';
     }
-    if (state.snapshot && state.snapshot.agy && state.snapshot.agy.stale) {
-      return '<div class="pwu-notice">AGY 实时拉取暂时失败，当前展示历史缓存（' + esc(state.snapshot.agy.error || "超时") + '）。</div>';
-    }
     return "";
   }
 
-  function agyGroupLabel(name) {
-    var n = String(name || "");
-    if (/^gemini/i.test(n)) return "Gemini 系列";
-    if (/claude/i.test(n)) return "Claude 与 GPT 系列";
-    return n;
-  }
-
-  function sortAgyBuckets(buckets) {
-    var arr = Array.isArray(buckets) ? buckets.slice() : [];
-    var rank = { "5h": 0, weekly: 1 };
-    arr.sort(function (a, b) {
-      var ra = Object.prototype.hasOwnProperty.call(rank, a && a.window) ? rank[a.window] : 2;
-      var rb = Object.prototype.hasOwnProperty.call(rank, b && b.window) ? rank[b.window] : 2;
-      return ra - rb;
+  // ── Magpie 付费订阅套餐 ──────────────────────────────────
+  function getSubsForView(snap, filter) {
+    var mag = snap && snap.magpie;
+    var all = mag && Array.isArray(mag.quotas) ? mag.quotas : [];
+    return all.filter(function (q) {
+      if (!q) return false;
+      if (q.kind === "balance") return false;
+      if (q.kind && q.kind !== "subscription" && q.kind !== "plan") return false;
+      if (filter === "paid") return !q.free_plan;
+      return true;
     });
-    return arr;
   }
 
-  function renderAgyGroupCard(grp, big) {
-    var buckets = sortAgyBuckets(grp.buckets);
-    var ringsHtml = "";
-    for (var i = 0; i < buckets.length; i++) {
-      var b = buckets[i];
-      var lbl = b.window === "5h" ? "5 小时窗口" : (b.window === "weekly" ? "周限额窗口" : b.name);
-      var sub = fmtCountdown(b.reset_time, b.is_epoch_reset);
-      ringsHtml += svgDonut(b.remaining_pct, big ? 84 : 68, big ? 8 : 9, toneByPct(b.remaining_pct), lbl, sub);
+  function subQuotaWorstPct(q) {
+    var wins = (q && q.windows) || [];
+    var min = null;
+    for (var i = 0; i < wins.length; i++) {
+      var w = wins[i];
+      if (!w || w.aside || w.free || !w.has_pct) continue;
+      if (min === null || w.remain_pct < min) min = w.remain_pct;
     }
-    var modelsText = (grp.description || "").replace(/^Models within this group:\s*/i, "");
-    return (
-      '<div class="pwu-card">' +
-        '<div class="pwu-card-hd">' +
-          '<div class="pwu-card-title">' + esc(agyGroupLabel(grp.name)) + '</div>' +
-          '<span class="pwu-badge pwu-badge-accent">AGY 配额</span>' +
+    return min;
+  }
+
+  function paidSubsMinPct(snap) {
+    var paid = getSubsForView(snap, "paid");
+    var min = null;
+    for (var i = 0; i < paid.length; i++) {
+      var p = subQuotaWorstPct(paid[i]);
+      if (p != null && (min === null || p < min)) min = p;
+    }
+    return min;
+  }
+
+  function renderSubCard(q, big) {
+    var wins = (q.windows || []).slice();
+    wins.sort(function (a, b) { return (a.aside ? 1 : 0) - (b.aside ? 1 : 0); });
+    var cls = "pwu-qcard" + (q.alert ? " is-alert" : "") + (q.stale ? " is-stale" : "");
+    var h = '<div class="' + cls + '"' + (big ? ' style="padding:10px 12px"' : '') + '>';
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' +
+      '<span style="font-weight:600;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(q.name || q.provider) + '</span>' +
+      (q.alert ? '<span class="pwu-badge pwu-badge-warn">紧缺/临期</span>' : (q.stale ? '<span class="pwu-badge">久未更新</span>' : (q.plan ? '<span class="pwu-badge">' + esc(q.plan) + '</span>' : ''))) +
+    '</div>';
+    h += '<div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);display:flex;justify-content:space-between;gap:6px">' +
+      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(q.user || q.provider) + '</span>' +
+      (q.balance ? '<span style="color:var(--text);font-weight:600;white-space:nowrap">' + esc(q.balance) + '</span>' : '') +
+    '</div>';
+    if (q.error) {
+      h += '<div style="font-size:10px;color:var(--pwu-bad);line-height:1.4">' + esc(q.error) + '</div>';
+    }
+    if (!wins.length && !q.error) {
+      h += '<div style="font-size:10px;color:var(--text-dim)">暂无窗口数据</div>';
+    }
+    for (var i = 0; i < wins.length; i++) {
+      var win = wins[i];
+      if (win.text) {
+        h += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px"><span>' + esc(win.name) + '</span><span style="font-family:var(--font-mono);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.display || "") + '</span></div>';
+        continue;
+      }
+      if (!win.has_pct) {
+        h += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px"><span>' + esc(win.name) + '</span><span style="font-family:var(--font-mono)">' + esc(win.display || (win.balance != null ? String(win.balance) + " " + win.unit : "")) + '</span></div>';
+        continue;
+      }
+      var col = toneByPct(win.remain_pct);
+      var rightTxt = win.display ? win.display + " (" + Math.round(win.remain_pct) + "%)" : ("剩 " + win.remain_pct.toFixed(0) + "%");
+      var showExp = false;
+      if (win.runs_out_at && win.runs_out > 0 && win.runs_out_at !== win.resets_at) {
+        var expMs = Date.parse(win.runs_out_at);
+        if (isFinite(expMs) && expMs > Date.now() && expMs <= Date.now() + 14 * 86400000) showExp = true;
+      }
+      h += '<div>' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;margin-bottom:2px">' +
+          '<span style="color:var(--text-muted)">' + esc(win.name) + (win.aside ? ' <span style="color:var(--text-dim)">· 附加</span>' : '') + '</span>' +
+          '<span style="font-family:var(--font-mono);color:' + col + '">' + esc(rightTxt) + '</span>' +
         '</div>' +
-        '<div class="pwu-rings">' + ringsHtml + '</div>' +
-        (big && modelsText ? '<div style="margin-top:8px;padding-top:7px;border-top:1px solid color-mix(in srgb,var(--border) 50%,transparent);font-size:10px;color:var(--text-dim);line-height:1.45">包含模型：' + esc(modelsText) + '</div>' : '') +
-      '</div>'
-    );
+        '<div class="pwu-bar-track" style="height:4px"><div class="pwu-bar-fill" style="width:' + Math.max(0, Math.min(100, win.remain_pct)) + '%;background:' + col + '"></div></div>' +
+        (showExp ? '<div style="font-family:var(--font-mono);font-size:9px;color:var(--pwu-warn);margin-top:2px">临期：' + fmtNum(Math.round(win.runs_out)) + ' ' + esc(win.unit) + ' · ' + esc(fmtCountdown(win.runs_out_at, false)) + '后过期</div>' : '') +
+        (win.resets_at ? '<div style="font-family:var(--font-mono);font-size:9px;color:var(--text-dim);margin-top:2px">重置：' + esc(fmtCountdown(win.resets_at, false)) + '</div>' : '') +
+      '</div>';
+    }
+    h += '</div>';
+    return h;
   }
 
   function renderCurrentSessionCard(cur) {
@@ -1033,18 +1080,23 @@
 
   function renderOverviewTab() {
     var snap = state.snapshot;
-    var agy = snap && snap.agy;
     var mag = snap && snap.magpie;
     var piAgg = computePiAggregate();
     var cur = getCurrentSessionSummary();
     var html = renderSnapshotBanner();
 
-    if (agy && agy.groups && agy.groups.length) {
-      html += '<div class="pwu-grid-2">';
-      for (var i = 0; i < agy.groups.length; i++) {
-        html += renderAgyGroupCard(agy.groups[i], false);
+    var paidSubs = getSubsForView(snap, "paid");
+    if (paidSubs.length) {
+      html += '<div class="pwu-card">' +
+        '<div class="pwu-card-hd">' +
+          '<div class="pwu-card-title">付费订阅套餐余量</div>' +
+          '<span class="pwu-badge pwu-badge-accent">' + paidSubs.length + ' 个</span>' +
+        '</div>' +
+        '<div class="pwu-grid-2">';
+      for (var i = 0; i < paidSubs.length; i++) {
+        html += renderSubCard(paidSubs[i], false);
       }
-      html += '</div>';
+      html += '</div></div>';
     }
 
     var alerts = (mag && Array.isArray(mag.quotas))
@@ -1121,38 +1173,32 @@
     return html;
   }
 
-  function renderAgyTab() {
-    var agy = state.snapshot && state.snapshot.agy;
+  function renderSubsTab() {
+    var snap = state.snapshot;
+    var mag = snap && snap.magpie;
     var html = renderSnapshotBanner();
-    if (!agy || !agy.groups || !agy.groups.length) {
-      return html + '<div class="pwu-card"><div class="pwu-empty">暂无 AGY 配额数据，请点击右上角刷新或等待定时采集器写入。</div></div>';
+    if (!mag) {
+      return html + '<div class="pwu-card"><div class="pwu-empty">暂无 Magpie 订阅数据</div></div>';
     }
-    html += '<div class="pwu-grid-2">';
-    for (var i = 0; i < agy.groups.length; i++) {
-      html += renderAgyGroupCard(agy.groups[i], true);
-    }
-    html += '</div>';
-
+    var paidCount = getSubsForView(snap, "paid").length;
+    var allCount = getSubsForView(snap, "all").length;
+    var list = getSubsForView(snap, prefs.subsFilter);
     html += '<div class="pwu-card">' +
-      '<div class="pwu-card-hd"><div class="pwu-card-title">配额时间明细</div><span class="pwu-badge">采集于 ' + esc(fmtAgeSec(agy.fetched_at)) + '</span></div>' +
-      '<div style="overflow-x:auto"><table class="pwu-table"><thead><tr><th>模型组</th><th>窗口</th><th>剩余比例</th><th>重置时间 (CST)</th><th>倒计时</th></tr></thead><tbody>';
-    for (var g = 0; g < agy.groups.length; g++) {
-      var grp = agy.groups[g];
-      var bks = sortAgyBuckets(grp.buckets);
-      for (var b = 0; b < bks.length; b++) {
-        var bk = bks[b];
-        html += '<tr>' +
-          '<td style="color:var(--text)">' + esc(agyGroupLabel(grp.name)) + '</td>' +
-          '<td>' + esc(bk.window === "5h" ? "5 小时" : (bk.window === "weekly" ? "周限额" : bk.name)) + '</td>' +
-          '<td style="color:' + toneByPct(bk.remaining_pct) + ';font-weight:700">' + bk.remaining_pct.toFixed(1) + '%</td>' +
-          '<td>' + esc(bk.is_epoch_reset ? "未触发" : fmtCnTime(bk.reset_time)) + '</td>' +
-          '<td>' + esc(fmtCountdown(bk.reset_time, bk.is_epoch_reset)) + '</td>' +
-        '</tr>';
+      '<div class="pwu-card-hd">' +
+        '<div class="pwu-card-title">付费订阅套餐余量（独立单位 · 不混算）</div>' +
+        '<div class="pwu-seg">' +
+          '<button type="button" data-subs-filter="paid" class="' + (prefs.subsFilter === "paid" ? "is-on" : "") + '">付费 (' + paidCount + ')</button>' +
+          '<button type="button" data-subs-filter="all" class="' + (prefs.subsFilter === "all" ? "is-on" : "") + '">全部订阅 (' + allCount + ')</button>' +
+        '</div>' +
+      '</div>';
+    if (list.length) {
+      html += '<div class="pwu-grid-2">';
+      for (var i = 0; i < list.length; i++) {
+        html += renderSubCard(list[i], true);
       }
-    }
-    html += '</tbody></table></div>';
-    if (agy.description) {
-      html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim);line-height:1.45">' + esc(agy.description) + '</div>';
+      html += '</div>';
+    } else {
+      html += '<div class="pwu-empty">当前筛选下没有订阅套餐记录</div>';
     }
     html += '</div>';
     return html;
@@ -1412,14 +1458,13 @@
   function renderPopoverHtml() {
     var snap = state.snapshot;
     var ageStr = snap && snap.generated_at ? fmtAgeSec(snap.generated_at) : (state.loadingSnapshot ? "同步中" : "未就绪");
-    var agyAvail = !(snap && snap.agy && snap.agy.available === false);
     var magAvail = !(snap && snap.magpie && snap.magpie.available === false);
     var activeTab = prefs.tab;
-    if ((activeTab === "agy" && !agyAvail) || (activeTab === "magpie" && !magAvail)) {
+    if ((activeTab === "subs" && !magAvail) || (activeTab === "magpie" && !magAvail)) {
       activeTab = "overview";
     }
     var tabs = [{ id: "overview", label: "总览" }];
-    if (agyAvail) tabs.push({ id: "agy", label: "AGY 配额" });
+    if (magAvail) tabs.push({ id: "subs", label: "订阅余量" });
     tabs.push({ id: "pi", label: "Pi 会话" });
     if (magAvail) tabs.push({ id: "magpie", label: "Magpie 渠道" });
     var tabsHtml = '<div class="pwu-tabs">';
@@ -1452,7 +1497,7 @@
         '<div class="pwu-set-row">' +
           '<span class="pwu-set-lbl">胶囊显示项</span>' +
           '<div class="pwu-chk-row">' +
-            (agyAvail ? '<button type="button" class="pwu-chip-btn ' + (prefs.showAgy ? "is-on" : "") + '" data-toggle="showAgy">AGY 配额</button>' : '') +
+            (magAvail ? '<button type="button" class="pwu-chip-btn ' + (prefs.showSubs ? "is-on" : "") + '" data-toggle="showSubs">订阅余量</button>' : '') +
             '<button type="button" class="pwu-chip-btn ' + (prefs.showPi ? "is-on" : "") + '" data-toggle="showPi">Pi 会话</button>' +
             (magAvail ? '<button type="button" class="pwu-chip-btn ' + (prefs.showMagpie ? "is-on" : "") + '" data-toggle="showMagpie">Magpie 今日</button>' : '') +
             '<button type="button" class="pwu-chip-btn ' + (prefs.hideNativeStats ? "is-on" : "") + '" data-toggle="hideNativeStats">隐藏原右上角统计</button>' +
@@ -1462,7 +1507,7 @@
     }
 
     var bodyHtml = "";
-    if (activeTab === "agy") bodyHtml = renderAgyTab();
+    if (activeTab === "subs") bodyHtml = renderSubsTab();
     else if (activeTab === "pi") bodyHtml = renderPiTab();
     else if (activeTab === "magpie") bodyHtml = renderMagpieTab();
     else bodyHtml = renderOverviewTab();
@@ -1565,6 +1610,14 @@
           renderAll();
           positionPopover();
         }
+        return;
+      }
+
+      var sfBtn = target.closest("[data-subs-filter]");
+      if (sfBtn) {
+        prefs.subsFilter = sfBtn.getAttribute("data-subs-filter") || "paid";
+        savePrefs();
+        renderAll();
         return;
       }
 
@@ -1732,7 +1785,7 @@
       pill.type = "button";
       pill.setAttribute("aria-haspopup", "dialog");
       pill.setAttribute("aria-expanded", state.open ? "true" : "false");
-      pill.title = "点击查看 AGY 配额 / Pi 会话 / Magpie 全量用量";
+      pill.title = "点击查看付费订阅余量 / Pi 会话 / Magpie 全量用量";
       pill.addEventListener("click", function (ev) {
         ev.stopPropagation();
         setOpen(!state.open);

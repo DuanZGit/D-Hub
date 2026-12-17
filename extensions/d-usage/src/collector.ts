@@ -173,7 +173,160 @@ async function checkMagpieAlive(): Promise<{ alive: boolean; pid: number | null 
   return { alive: false, pid: null };
 }
 
-function collectMagpieQuotas(quotasFile: string, nowSec: number): any[] {
+const MAGPIE_GATEWAY_DEFAULT = "http://127.0.0.1:3425";
+const GATEWAY_TIMEOUT_MS = 4000;
+const FREE_PLAN_WORDS = ["free", "trial", "免费", "试用", "體驗", "体验"];
+
+// 与 Magpie 自身 FreePlan 判据一致（internal/provider/routing.go）。
+function isFreePlan(plan: unknown): boolean {
+  const p = String(plan || "").toLowerCase();
+  return FREE_PLAN_WORDS.some((w) => p.includes(w));
+}
+
+function normalizeMagpieQuota(rawKey: string, q: Record<string, any>, nowSec: number, kindHint?: string): any {
+  const readAt = typeof q.readAt === "string" ? q.readAt : null;
+  const readTs = parseIsoSec(readAt);
+  const ageHours = readTs !== null ? Math.round(((nowSec - readTs) / 3600) * 10) / 10 : 9999.0;
+  const stale = ageHours > STALE_HOURS;
+  const expiryHorizon = nowSec + ALERT_EXPIRY_DAYS * 86400;
+  const windowsOut: any[] = [];
+  let hasAlert = false;
+
+  for (const w of Array.isArray(q.windows) ? q.windows : []) {
+    if (!w || typeof w !== "object") continue;
+    const used = w.used;
+    const limit = w.limit;
+    const unit = String(w.unit || "");
+    const isText = unit === "text" || w.text === true;
+    let usedPct: number | null = null;
+    let remainPct: number | null = null;
+    let hasPct = false;
+
+    if (!isText && typeof used === "number" && Number.isFinite(used)) {
+      usedPct = Math.round(used * 10) / 10;
+      const rem = typeof w.remaining === "number" && Number.isFinite(w.remaining) ? w.remaining : 100 - used;
+      remainPct = Math.round(Math.max(0, Math.min(100, rem)) * 10) / 10;
+      hasPct = true;
+    }
+
+    const aside = Boolean(w.aside);
+    const freeWindow = Boolean(w.free);
+    const resetsAt = w.resetsAt;
+    const runsOutAt = w.runsOutAt;
+    const runsOut = w.runsOut;
+    const runsOutTs = parseIsoSec(runsOutAt);
+    const isDailyResetSame = Boolean(resetsAt && runsOutAt && String(resetsAt) === String(runsOutAt));
+
+    if (!aside && !freeWindow && hasPct && remainPct !== null && remainPct <= 25.0) {
+      hasAlert = true;
+    }
+    if (
+      !aside &&
+      !freeWindow &&
+      !isDailyResetSame &&
+      runsOutTs !== null &&
+      runsOutTs >= nowSec &&
+      runsOutTs <= expiryHorizon &&
+      typeof usedPct === "number" &&
+      usedPct > 0 &&
+      typeof runsOut === "number" &&
+      runsOut > 0
+    ) {
+      hasAlert = true;
+    }
+
+    windowsOut.push({
+      name: String(w.name || ""),
+      used_pct: usedPct,
+      remain_pct: remainPct,
+      has_pct: hasPct,
+      text: isText,
+      amount: w.amount ?? null,
+      limit: limit ?? null,
+      unit,
+      balance: w.balance ?? null,
+      free: freeWindow,
+      display: w.display != null ? maskEmails(String(w.display)) : "",
+      resets_at: resetsAt ?? null,
+      runs_out_at: runsOutAt ?? null,
+      runs_out: runsOut ?? null,
+      aside,
+    });
+  }
+
+  const prov = String(q.provider || rawKey.split("/")[0] || "");
+  const name = maskEmails(String(q.name || prov));
+  const plan = q.plan != null ? maskEmails(String(q.plan)) : "";
+  const kind = String(q.kind || kindHint || (q.balance && windowsOut.length === 0 ? "balance" : "subscription"));
+  const nonAside = windowsOut.filter((w) => !w.aside);
+  const allWindowsFree = nonAside.length > 0 && nonAside.every((w) => w.free);
+  const freePlan = isFreePlan(plan) || /free/i.test(prov) || /free/i.test(name) || allWindowsFree;
+  const alert = !stale && hasAlert;
+
+  return {
+    key: maskEmails(String(rawKey)),
+    provider: prov,
+    name,
+    kind,
+    plan,
+    user: maskEmails(String(q.user || "")),
+    balance: q.balance ?? null,
+    until: q.until ?? null,
+    read_at: readAt,
+    age_hours: ageHours,
+    stale,
+    alert,
+    free_plan: freePlan,
+    error: q.error || q.readError || "",
+    windows: windowsOut,
+  };
+}
+
+function sortMagpieQuotas(entries: any[]): any[] {
+  const items = entries.map((entry) => {
+    const readTs = parseIsoSec(entry.read_at);
+    return {
+      sortStale: entry.stale ? 1 : 0,
+      sortNotAlert: entry.alert ? 0 : 1,
+      sortKind: entry.kind === "subscription" || entry.kind === "plan" ? 0 : 1,
+      sortNegTs: -(readTs || 0),
+      entry,
+    };
+  });
+  items.sort(
+    (a, b) =>
+      a.sortStale - b.sortStale ||
+      a.sortNotAlert - b.sortNotAlert ||
+      a.sortKind - b.sortKind ||
+      a.sortNegTs - b.sortNegTs,
+  );
+  return items.map((x) => x.entry);
+}
+
+async function fetchMagpieQuotasGateway(nowSec: number): Promise<any[] | null> {
+  const base = (process.env.MAGPIE_GATEWAY_URL || MAGPIE_GATEWAY_DEFAULT).replace(/\/+$/, "");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), GATEWAY_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/v1/magpie/quotas`, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    const json: any = await res.json();
+    const arr = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : null);
+    if (!arr) return null;
+    const entries = arr
+      .filter((q: any) => q && typeof q === "object")
+      .map((q: any) => normalizeMagpieQuota(`${q.provider || ""}/${q.user || q.name || ""}`, q, nowSec));
+    return sortMagpieQuotas(entries);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function collectMagpieQuotas(quotasFile: string, nowSec: number): Promise<any[]> {
+  const fromGateway = await fetchMagpieQuotasGateway(nowSec);
+  if (fromGateway && fromGateway.length > 0) return fromGateway;
   if (!existsSync(quotasFile)) return [];
   let raw: Record<string, any>;
   try {
@@ -184,100 +337,14 @@ function collectMagpieQuotas(quotasFile: string, nowSec: number): any[] {
     return [];
   }
 
-  const expiryHorizon = nowSec + ALERT_EXPIRY_DAYS * 86400;
-  const items: { sortStale: number; sortNotAlert: number; sortNegTs: number; entry: any }[] = [];
-
-  for (const [rawKey, q] of Object.entries(raw)) {
-    if (!q || typeof q !== "object" || rawKey.startsWith("_")) continue;
-    const readAt = typeof q.readAt === "string" ? q.readAt : null;
-    const readTs = parseIsoSec(readAt);
-    const ageHours = readTs !== null ? Math.round(((nowSec - readTs) / 3600) * 10) / 10 : 9999.0;
-    const stale = ageHours > STALE_HOURS;
-
-    const windowsOut: any[] = [];
-    let hasAlert = false;
-
-    for (const w of Array.isArray(q.windows) ? q.windows : []) {
-      if (!w || typeof w !== "object") continue;
-      const used = w.used;
-      const limit = w.limit;
-      const unit = String(w.unit || "");
-      const isText = unit === "text";
-      let usedPct: number | null = null;
-      let remainPct: number | null = null;
-      let hasPct = false;
-
-      if (!isText && typeof used === "number" && Number.isFinite(used)) {
-        usedPct = Math.round(used * 10) / 10;
-        remainPct = Math.round(Math.max(0, Math.min(100, 100 - used)) * 10) / 10;
-        hasPct = true;
-      }
-
-      const aside = Boolean(w.aside);
-      const resetsAt = w.resetsAt;
-      const runsOutAt = w.runsOutAt;
-      const runsOut = w.runsOut;
-      const runsOutTs = parseIsoSec(runsOutAt);
-      const isDailyResetSame = Boolean(resetsAt && runsOutAt && String(resetsAt) === String(runsOutAt));
-
-      if (!aside && hasPct && remainPct !== null && remainPct <= 25.0) {
-        hasAlert = true;
-      }
-      if (
-        !aside &&
-        !isDailyResetSame &&
-        runsOutTs !== null &&
-        runsOutTs >= nowSec &&
-        runsOutTs <= expiryHorizon &&
-        typeof runsOut === "number" &&
-        runsOut > 0
-      ) {
-        hasAlert = true;
-      }
-
-      windowsOut.push({
-        name: String(w.name || ""),
-        used_pct: usedPct,
-        remain_pct: remainPct,
-        has_pct: hasPct,
-        text: isText,
-        amount: w.amount ?? null,
-        limit: limit ?? null,
-        unit,
-        balance: w.balance ?? null,
-        display: w.display != null ? maskEmails(String(w.display)) : "",
-        resets_at: resetsAt ?? null,
-        runs_out_at: runsOutAt ?? null,
-        runs_out: runsOut ?? null,
-        aside,
-      });
-    }
-
-    const prov = String(q.provider || rawKey.split("/")[0] || "");
-    const alert = !stale && hasAlert;
-    items.push({
-      sortStale: stale ? 1 : 0,
-      sortNotAlert: alert ? 0 : 1,
-      sortNegTs: -(readTs || 0),
-      entry: {
-        key: maskEmails(String(rawKey)),
-        provider: prov,
-        name: maskEmails(String(q.name || prov)),
-        plan: q.plan != null ? maskEmails(String(q.plan)) : "",
-        user: maskEmails(String(q.user || "")),
-        balance: q.balance ?? null,
-        until: q.until ?? null,
-        read_at: readAt,
-        age_hours: ageHours,
-        stale,
-        alert,
-        windows: windowsOut,
-      },
-    });
+  const entries: any[] = [];
+  for (const [rawKey, outer] of Object.entries(raw)) {
+    if (!outer || typeof outer !== "object" || rawKey.startsWith("_")) continue;
+    // quotas.json 每条是 { at, quota: {...}, spans }，兼容旧版扁平结构。
+    const q = outer.quota && typeof outer.quota === "object" ? outer.quota : outer;
+    entries.push(normalizeMagpieQuota(rawKey, q, nowSec));
   }
-
-  items.sort((a, b) => a.sortStale - b.sortStale || a.sortNotAlert - b.sortNotAlert || a.sortNegTs - b.sortNegTs);
-  return items.map((x) => x.entry);
+  return sortMagpieQuotas(entries);
 }
 
 async function* iterJsonlReverse(filePath: string): AsyncGenerator<string> {
@@ -486,7 +553,8 @@ export async function collectUsage(
     const magpieDir = process.env.MAGPIE_CONFIG_DIR ?? join(homedir(), ".config", "magpie");
     const quotasFile = join(magpieDir, "quotas.json");
     const usageFile = join(magpieDir, "usage.jsonl");
-    const hasMagpie = existsSync(quotasFile) || existsSync(usageFile);
+    const quotas = await collectMagpieQuotas(quotasFile, nowSec);
+    const hasMagpie = existsSync(quotasFile) || existsSync(usageFile) || quotas.length > 0;
 
     let magpieData: any;
     if (!hasMagpie) {
@@ -504,7 +572,6 @@ export async function collectUsage(
       };
     } else {
       const { alive, pid } = await checkMagpieAlive();
-      const quotas = collectMagpieQuotas(quotasFile, nowSec);
       const usage = await collectMagpieUsage(usageFile, nowSec);
       magpieData = {
         available: true,
