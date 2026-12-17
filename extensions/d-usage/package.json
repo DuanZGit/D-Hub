@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-d-usage",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "All-in-one usage pill and theme-adaptive popover for the pi-web top bar (AGY quotas · Pi sessions & 7-day totals · Magpie channels)",
   "type": "module",
   "keywords": [

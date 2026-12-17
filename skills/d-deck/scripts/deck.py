@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """决策台生成器：把一份简写稿（.deck.md）套进 decision-deck-template.html。
 
-用法:  python3 ~/.pi/agent/templates/deck.py 稿子.deck.md [-o 输出.html]
+用法:  python3 skills/d-deck/scripts/deck.py 稿子.deck.md [-o 输出.html]
 不给 -o 时输出到稿子同目录、同名 .html。图片相对路径按稿子所在目录解析，
 默认缩图后内嵌进 HTML（pi-web 预览、拷走都不断图）；--no-embed 保持外链。
 

@@ -54,6 +54,7 @@ pi install npm:@duanz/pi-d-restart    # 安全重启 pi-web
 | `@duanz/pi-auto-name` | 会话自动命名 |
 | `@duanz/pi-d-split` | 会话按切点拆分 |
 | `@duanz/pi-d-deck` | 把待拍板的选择生成交互式决策台 HTML |
+| `@duanz/pi-d-effort` | 按当前模型能力自动映射推理档位；Magpie 请求交由 Magpie 判档 |
 | `@duanz/pi-d-live` | 思考与工具调用实时推到界面浮层 |
 | `@duanz/pi-pi-cmd-guard` | 拦住危险命令 |
 | `@duanz/pi-pi-web-patch-keeper` | 升级后重打本地补丁 |
@@ -90,6 +91,7 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 
 | 扩展 | 解决什么 | 钩子 |
 |---|---|---|
+| [d-effort](extensions/d-effort/) | 按当前模型声明的档位自动选择推理强度；Pi 走 Magpie 时由 Magpie 单独判档 | `before_agent_start` / 命令 `/effort` |
 | [d-usage](extensions/d-usage/) | pi-web 顶栏全量用量胶囊与主题自适应弹窗：AGY 配额、Pi 会话/7 日总览、Magpie 渠道额度与预警，自带采集器 | `agent_start` / 命令 `/usage-panel` |
 | [auto-name](extensions/auto-name/) | 会话第一句话就自动命名。这样完成通知弹出来时，你能看出**是哪个会话**跑完了 | `agent_start` |
 | [pi-web-patch-keeper](extensions/pi-web-patch-keeper/) | pi-web 升级会覆盖我改过的本地补丁，这个扩展在启动时把它们重新打上，并提示重启 | 加载时 |

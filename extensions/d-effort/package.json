@@ -1,0 +1,35 @@
+{
+  "name": "@duanz/pi-d-effort",
+  "version": "1.0.0",
+  "description": "Model-aware automatic reasoning levels for pi, with Magpie ownership passthrough",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi-web"
+  ],
+  "license": "MIT",
+  "author": "DuanZ",
+  "homepage": "https://github.com/DuanZGit/D-Hub/tree/master/extensions/d-effort",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuanZGit/D-Hub.git",
+    "directory": "extensions/d-effort"
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@duanz/pi-rust-core": "^1.0.3"
+  }
+}

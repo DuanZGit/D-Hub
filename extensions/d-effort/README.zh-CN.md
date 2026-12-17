@@ -1,0 +1,51 @@
+# d-effort
+
+<p align="center"><a href="./README.md">English</a> | <strong>中文</strong></p>
+
+<p align="center"><strong>按当前模型能力自动选择推理档位</strong><br><sub>四档任务判定 · 模型能力映射 · Magpie 请求不重复判档</sub></p>
+
+<p align="center"><code>pi install npm:@duanz/pi-d-effort</code></p>
+
+## 安装与接入
+
+```sh
+pi install npm:@duanz/pi-d-effort
+```
+
+默认连接 `http://127.0.0.1:18998/bridge`。也可通过 `D_EFFORT_URL` 指向其他 SystemOne 兼容判档服务。接口需接受 Magpie 风格的 `state` + `questions` 请求，并返回 `answers.effort.score`（0–3）。
+
+```sh
+D_EFFORT_URL=http://127.0.0.1:18998/bridge pi
+```
+
+## 模型适配
+
+扩展读取当前模型声明的 `thinkingLevelMap`，只在值非 `null` 的档位中映射判档结果；DeepSeek 的 `max` 等服务商差异会保留下来。模型没有声明档位映射时，使用 Pi 通用 `low / medium / high / max` 档。模型不支持推理时跳过。
+
+需要为某个模型细调时，用 `D_EFFORT_MODEL_MAP` 配置四个判档结果（0、1、2、3）分别对应的 Pi 档位。键支持 `provider/modelId`、provider ID 或 `*`；目标模型不支持配置的档位时，会落到最近的可用档位。
+
+```sh
+D_EFFORT_MODEL_MAP='{"openai/gpt-5.1":["low","medium","high","high"],"deepseek/example":["low","high","high","max"]}' pi
+```
+
+## 与 Magpie 配合
+
+当 Pi 的模型 provider 是 `magpie` 时，扩展不再判档，由 Magpie 的 `effort=auto` 唯一决策。同一个路由组给 Claude Code、OpenCode 等其他 Agent 使用时仍照常判档，不会因 Pi 扩展改变行为。若 Magpie 被配置在其他 provider ID 下，可将该 ID 加进 `D_EFFORT_MAGPIE_PROVIDERS`（逗号分隔）。
+
+Magpie 现有的 `decide=` 外接服务仍是共享分类器的接入点。Magpie 没有注册自定义 `decide` 分类器的插件接口；Gateway Middleware 也不是分类器扩展点。
+
+## 命令和设置
+
+- `/effort`：查看自动状态和当前档位
+- `/effort off`：本会话停用自动档位
+- `/effort auto`：重新开启自动档位
+- `D_EFFORT_TIMEOUT_MS`：判档请求超时，默认 1800 毫秒
+- `D_EFFORT_URL`：SystemOne 兼容服务地址
+- `D_EFFORT_MAGPIE_PROVIDERS`：由 Magpie 自己判档的 provider ID，默认 `magpie`
+- `D_EFFORT_MODEL_MAP`：按模型自定义四档映射
+
+判档服务超时、报错或响应无效时，保持当前档位，不会静默降档。
+
+## 许可
+
+MIT © DuanZ

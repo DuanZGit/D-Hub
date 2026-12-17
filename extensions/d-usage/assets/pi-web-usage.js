@@ -370,7 +370,7 @@
       ".pwu-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }",
       "@media (max-width: 600px) { .pwu-grid-2 { grid-template-columns: 1fr; } .pwu-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }",
       "@media (max-width: 640px) {",
-      "  #pwusage-popover { left: 4px !important; right: 4px !important; width: auto !important; border-radius: 10px; max-height: calc(100dvh - 56px); }",
+      "  #pwusage-popover { left: 4px !important; right: 4px !important; width: auto !important; max-width: calc(100vw - 8px); border-radius: 10px; max-height: calc(100dvh - 56px); overflow-x: hidden; }",
       "  .pwu-head { padding: 8px 10px; gap: 6px; }",
       "  .pwu-title { font-size: 12px; }",
       "  .pwu-age { font-size: 9px; padding: 1px 5px; }",
@@ -383,13 +383,17 @@
       "  .pwu-set-row { gap: 6px 8px; }",
       "  .pwu-seg button { padding: 6px 10px; font-size: 12px; }",
       "  .pwu-chip-btn { padding: 6px 10px; font-size: 12px; }",
-      "  .pwu-body { padding: 10px 10px 12px; gap: 8px; }",
+      "  .pwu-body { padding: 10px 10px 12px; gap: 8px; overflow-x: hidden; }",
       "  .pwu-card { padding: 9px 10px; border-radius: 9px; }",
+      "  .pwu-qcard { min-width: 0; overflow: hidden; }",
+      "  .pwu-qcard > div { min-width: 0; }",
       "  .pwu-card-hd { flex-wrap: wrap; gap: 6px; }",
       "  .pwu-card-title { font-size: 12px; white-space: normal; }",
-      "  .pwu-grid-2 { gap: 8px; }",
+      "  .pwu-grid-2 { gap: 8px; grid-template-columns: minmax(0, 1fr); }",
       "  .pwu-grid-4 { gap: 6px; }",
-      "  .pwu-qcard { padding: 9px 10px; gap: 6px; }",
+      "  .pwu-qcard { padding: 9px 10px; gap: 6px; min-width: 0; overflow: hidden; }",
+      "  .pwu-qcard span { white-space: normal !important; overflow-wrap: anywhere; text-overflow: clip !important; }",
+      "  .pwu-qcard .pwu-badge { white-space: nowrap !important; }",
       "  .pwu-kv-grid { gap: 5px 8px; font-size: 11px; }",
       "  .pwu-kv-k { white-space: normal; }",
       "  .pwu-kpi { padding: 7px 8px; }",
@@ -1010,13 +1014,13 @@
     wins.sort(function (a, b) { return (a.aside ? 1 : 0) - (b.aside ? 1 : 0); });
     var cls = "pwu-qcard" + (q.alert ? " is-alert" : "") + (q.stale ? " is-stale" : "");
     var h = '<div class="' + cls + '"' + (big ? ' style="padding:10px 12px"' : '') + '>';
-    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' +
-      '<span style="font-weight:600;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(q.name || q.provider) + '</span>' +
-      (q.alert ? '<span class="pwu-badge pwu-badge-warn">紧缺/临期</span>' : (q.stale ? '<span class="pwu-badge">久未更新</span>' : (q.plan ? '<span class="pwu-badge">' + esc(q.plan) + '</span>' : ''))) +
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0">' +
+      '<span style="font-weight:600;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto">' + esc(q.name || q.provider) + '</span>' +
+      (q.alert ? '<span class="pwu-badge pwu-badge-warn" style="flex:0 0 auto">紧缺/临期</span>' : (q.stale ? '<span class="pwu-badge" style="flex:0 0 auto">久未更新</span>' : (q.plan ? '<span class="pwu-badge" style="flex:0 0 auto">' + esc(q.plan) + '</span>' : ''))) +
     '</div>';
-    h += '<div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);display:flex;justify-content:space-between;gap:6px">' +
-      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(q.user || q.provider) + '</span>' +
-      (q.balance ? '<span style="color:var(--text);font-weight:600;white-space:nowrap">' + esc(q.balance) + '</span>' : '') +
+    h += '<div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);display:flex;justify-content:space-between;gap:6px;min-width:0">' +
+      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">' + esc(q.user || q.provider) + '</span>' +
+      (q.balance ? '<span style="color:var(--text);font-weight:600;white-space:nowrap;flex:0 0 auto">' + esc(q.balance) + '</span>' : '') +
     '</div>';
     if (q.error) {
       h += '<div style="font-size:10px;color:var(--pwu-bad);line-height:1.4">' + esc(q.error) + '</div>';
@@ -1027,11 +1031,11 @@
     for (var i = 0; i < wins.length; i++) {
       var win = wins[i];
       if (win.text) {
-        h += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px"><span>' + esc(win.name) + '</span><span style="font-family:var(--font-mono);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.display || "") + '</span></div>';
+        h += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px;min-width:0"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.name) + '</span><span style="font-family:var(--font-mono);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto">' + esc(win.display || "") + '</span></div>';
         continue;
       }
       if (!win.has_pct) {
-        h += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px"><span>' + esc(win.name) + '</span><span style="font-family:var(--font-mono)">' + esc(win.display || (win.balance != null ? String(win.balance) + " " + win.unit : "")) + '</span></div>';
+        h += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px;min-width:0"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.name) + '</span><span style="font-family:var(--font-mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;flex:1 1 auto">' + esc(win.display || (win.balance != null ? String(win.balance) + " " + win.unit : "")) + '</span></div>';
         continue;
       }
       var col = toneByPct(win.remain_pct);
@@ -1042,9 +1046,9 @@
         if (isFinite(expMs) && expMs > Date.now() && expMs <= Date.now() + 14 * 86400000) showExp = true;
       }
       h += '<div>' +
-        '<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;margin-bottom:2px">' +
-          '<span style="color:var(--text-muted)">' + esc(win.name) + (win.aside ? ' <span style="color:var(--text-dim)">· 附加</span>' : '') + '</span>' +
-          '<span style="font-family:var(--font-mono);color:' + col + '">' + esc(rightTxt) + '</span>' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;margin-bottom:2px;min-width:0">' +
+          '<span style="color:var(--text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.name) + (win.aside ? ' <span style="color:var(--text-dim)">· 附加</span>' : '') + '</span>' +
+          '<span style="font-family:var(--font-mono);color:' + col + ';min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;flex:1 1 auto">' + esc(rightTxt) + '</span>' +
         '</div>' +
         '<div class="pwu-bar-track" style="height:4px"><div class="pwu-bar-fill" style="width:' + Math.max(0, Math.min(100, win.remain_pct)) + '%;background:' + col + '"></div></div>' +
         (showExp ? '<div style="font-family:var(--font-mono);font-size:9px;color:var(--pwu-warn);margin-top:2px">临期：' + fmtNum(Math.round(win.runs_out)) + ' ' + esc(win.unit) + ' · ' + esc(fmtCountdown(win.runs_out_at, false)) + '后过期</div>' : '') +
@@ -1409,24 +1413,24 @@
         var item = filtered[q];
         var cls = "pwu-qcard" + (item.alert ? " is-alert" : "") + (item.stale ? " is-stale" : "");
         quotaSection += '<div class="' + cls + '">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' +
-            '<span style="font-weight:600;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(item.name) + '</span>' +
-            (item.alert ? '<span class="pwu-badge pwu-badge-warn">紧缺/临期</span>' : (item.stale ? '<span class="pwu-badge">久未更新</span>' : (item.plan ? '<span class="pwu-badge">' + esc(item.plan) + '</span>' : ''))) +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0">' +
+            '<span style="font-weight:600;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto">' + esc(item.name) + '</span>' +
+            (item.alert ? '<span class="pwu-badge pwu-badge-warn" style="flex:0 0 auto">紧缺/临期</span>' : (item.stale ? '<span class="pwu-badge" style="flex:0 0 auto">久未更新</span>' : (item.plan ? '<span class="pwu-badge" style="flex:0 0 auto">' + esc(item.plan) + '</span>' : ''))) +
           '</div>' +
-          '<div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);display:flex;justify-content:space-between;gap:6px">' +
-            '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(item.user || item.provider) + '</span>' +
-            (item.balance ? '<span style="color:var(--text);font-weight:600;white-space:nowrap">' + esc(item.balance) + '</span>' : '') +
+          '<div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);display:flex;justify-content:space-between;gap:6px;min-width:0">' +
+            '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">' + esc(item.user || item.provider) + '</span>' +
+            (item.balance ? '<span style="color:var(--text);font-weight:600;white-space:nowrap;flex:0 0 auto">' + esc(item.balance) + '</span>' : '') +
           '</div>';
 
         var wins = item.windows || [];
         for (var w = 0; w < wins.length; w++) {
           var win = wins[w];
           if (win.text) {
-            quotaSection += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px"><span>' + esc(win.name) + '</span><span style="font-family:var(--font-mono)">' + esc(win.display || "") + '</span></div>';
+            quotaSection += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px;min-width:0"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.name) + '</span><span style="font-family:var(--font-mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;flex:1 1 auto">' + esc(win.display || "") + '</span></div>';
             continue;
           }
           if (!win.has_pct) {
-            quotaSection += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px"><span>' + esc(win.name) + '</span><span style="font-family:var(--font-mono)">' + esc(win.display || (win.balance != null ? String(win.balance) + " " + win.unit : "")) + '</span></div>';
+            quotaSection += '<div style="font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px;min-width:0"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.name) + '</span><span style="font-family:var(--font-mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;flex:1 1 auto">' + esc(win.display || (win.balance != null ? String(win.balance) + " " + win.unit : "")) + '</span></div>';
             continue;
           }
           var col = toneByPct(win.remain_pct);
@@ -1439,9 +1443,9 @@
             }
           }
           quotaSection += '<div>' +
-            '<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;margin-bottom:2px">' +
-              '<span style="color:var(--text-muted)">' + esc(win.name) + '</span>' +
-              '<span style="font-family:var(--font-mono);color:' + col + '">' + esc(rightTxt) + '</span>' +
+            '<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;margin-bottom:2px;min-width:0">' +
+              '<span style="color:var(--text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(win.name) + '</span>' +
+              '<span style="font-family:var(--font-mono);color:' + col + ';min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;flex:1 1 auto">' + esc(rightTxt) + '</span>' +
             '</div>' +
             '<div class="pwu-bar-track" style="height:4px"><div class="pwu-bar-fill" style="width:' + Math.max(0, Math.min(100, win.remain_pct)) + '%;background:' + col + '"></div></div>' +
             (showExp ? '<div style="font-family:var(--font-mono);font-size:9px;color:var(--pwu-warn);margin-top:2px">临期：' + fmtNum(Math.round(win.runs_out)) + ' ' + esc(win.unit) + ' · ' + esc(fmtCountdown(win.runs_out_at, false)) + '后过期</div>' : '') +

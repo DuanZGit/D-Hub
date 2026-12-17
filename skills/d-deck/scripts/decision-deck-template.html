@@ -261,6 +261,19 @@
     .btn-sm:hover { background: var(--invert-bg); color: var(--invert-fg); }
     .btn-sm.btn-add { border-color: var(--accent); color: var(--accent); }
     .btn-sm.btn-add:hover { background: var(--accent); color: var(--on-accent); }
+    /* 主题三段切换：一次点击直达，不用循环点 */
+    .seg-control {
+      display: inline-flex; align-items: stretch;
+      border: var(--ctl-w) solid var(--rule); border-radius: var(--ctl-radius); overflow: hidden;
+    }
+    .seg-btn {
+      padding: 9px 11px; border: 0; background: transparent; color: var(--ink-soft);
+      font: 600 12.5px/1 var(--sans); letter-spacing: -.1px;
+      cursor: pointer; transition: background .12s, color .12s;
+    }
+    .seg-btn + .seg-btn { border-left: var(--ctl-w) solid var(--rule); }
+    .seg-btn:hover { background: var(--field-alt); color: var(--ink); }
+    .seg-btn[aria-pressed="true"] { background: var(--invert-bg); color: var(--invert-fg); }
 
     /* ── 过滤 ── */
     .filter-wrap {
@@ -634,7 +647,11 @@
       </div>
       <div class="toolbar-actions">
         <button class="btn-sm" id="skin-btn" onclick="cycleSkin()" title="切换视觉风格：瑞士网格 / 玻璃">风格·瑞士</button>
-        <button class="btn-sm" id="theme-btn" onclick="cycleTheme()" title="主题：自动 / 白天 / 夜间">主题·自动</button>
+        <div class="seg-control" id="theme-seg" role="group" aria-label="主题">
+          <button class="seg-btn" data-theme-opt="auto" onclick="setTheme('auto')" title="跟随系统">自动</button>
+          <button class="seg-btn" data-theme-opt="light" onclick="setTheme('light')" title="白天">白天</button>
+          <button class="seg-btn" data-theme-opt="dark" onclick="setTheme('dark')" title="夜间">夜间</button>
+        </div>
         <button class="btn-sm btn-add" onclick="addNewCustomItem()">+ 增加事项</button>
         <button class="btn-sm" onclick="setAllDefaults()">选推荐</button>
       </div>
@@ -740,7 +757,6 @@
     /* ===== 主题：auto 跟随系统，light/dark 强制 ===== */
     const THEME_KEY = "decision-deck-theme";
     const THEMES = ["auto", "light", "dark"];
-    const THEME_LABEL = { auto: "主题·自动", light: "主题·白天", dark: "主题·夜间" };
     const SKIN_KEY = "decision-deck-skin";
     const SKINS = ["swiss", "glass"];
     const SKIN_LABEL = { swiss: "风格·瑞士", glass: "风格·玻璃" };
@@ -775,10 +791,12 @@
     }
 
     function applyTheme(t) {
+      if (THEMES.indexOf(t) < 0) t = "auto";
       const root = document.documentElement;
       root.setAttribute("data-theme", resolvedTheme(t));
-      const btn = document.getElementById("theme-btn");
-      if (btn) btn.textContent = THEME_LABEL[t];
+      document.querySelectorAll("#theme-seg .seg-btn").forEach(function (b) {
+        b.setAttribute("aria-pressed", b.dataset.themeOpt === t ? "true" : "false");
+      });
       try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
     }
 
@@ -788,6 +806,11 @@
       else if (DARK_QUERY.addListener) DARK_QUERY.addListener(onSchemeChange);
     }
 
+    function setTheme(t) {
+      applyTheme(t);
+    }
+
+    // 兼容旧引用
     function cycleTheme() {
       const next = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length];
       applyTheme(next);
