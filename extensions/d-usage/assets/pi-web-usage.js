@@ -369,6 +369,36 @@
       ".pwu-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }",
       ".pwu-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }",
       "@media (max-width: 600px) { .pwu-grid-2 { grid-template-columns: 1fr; } .pwu-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }",
+      "@media (max-width: 640px) {",
+      "  #pwusage-popover { left: 4px !important; right: 4px !important; width: auto !important; border-radius: 10px; max-height: calc(100dvh - 56px); }",
+      "  .pwu-head { padding: 8px 10px; gap: 6px; }",
+      "  .pwu-title { font-size: 12px; }",
+      "  .pwu-age { font-size: 9px; padding: 1px 5px; }",
+      "  .pwu-tabs { order: 3; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }",
+      "  .pwu-tabs::-webkit-scrollbar { display: none; }",
+      "  .pwu-tab { flex: 1 0 auto; padding: 7px 10px; font-size: 12px; }",
+      "  .pwu-actions { gap: 2px; }",
+      "  .pwu-icon-btn { width: 32px; height: 32px; }",
+      "  .pwu-settings { padding: 8px 10px; gap: 6px; }",
+      "  .pwu-set-row { gap: 6px 8px; }",
+      "  .pwu-seg button { padding: 6px 10px; font-size: 12px; }",
+      "  .pwu-chip-btn { padding: 6px 10px; font-size: 12px; }",
+      "  .pwu-body { padding: 10px 10px 12px; gap: 8px; }",
+      "  .pwu-card { padding: 9px 10px; border-radius: 9px; }",
+      "  .pwu-card-hd { flex-wrap: wrap; gap: 6px; }",
+      "  .pwu-card-title { font-size: 12px; white-space: normal; }",
+      "  .pwu-grid-2 { gap: 8px; }",
+      "  .pwu-grid-4 { gap: 6px; }",
+      "  .pwu-qcard { padding: 9px 10px; gap: 6px; }",
+      "  .pwu-kv-grid { gap: 5px 8px; font-size: 11px; }",
+      "  .pwu-kv-k { white-space: normal; }",
+      "  .pwu-kpi { padding: 7px 8px; }",
+      "  .pwu-kpi-v { font-size: 14px; }",
+      "  .pwu-sess-row { padding: 8px; }",
+      "  .pwu-sess-name { font-size: 12px; }",
+      "  .pwu-table { font-size: 10px; }",
+      "  .pwu-table th, .pwu-table td { padding: 5px 6px; }",
+      "}",
       ".pwu-card {",
       "  background: var(--pwu-card); border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);",
       "  border-radius: 10px; padding: 10px 12px; min-width: 0;",
@@ -1693,8 +1723,12 @@
       pop.style.left = "8px";
       pop.style.right = "8px";
       pop.style.width = "auto";
+      var mh = Math.max(200, window.innerHeight - top - 8);
+      pop.style.maxHeight = mh + "px";
       return;
     }
+
+    pop.style.maxHeight = "";
 
     var pw = Math.min(680, vw - 16);
     pop.style.width = pw + "px";

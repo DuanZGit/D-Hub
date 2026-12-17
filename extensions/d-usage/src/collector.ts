@@ -187,6 +187,14 @@ const PAID_SUBSCRIPTION_PROVIDERS = new Set([
   "openkodo",
   "codearts",
 ]);
+// 付费订阅列表的置顶顺序（未列出的排在后面）
+const PAID_PIN_ORDER: Record<string, number> = {
+  openkodo: 1,
+  "commandcode-plan": 2,
+  "volcengine-plan": 3,
+  "minimax-code": 4,
+  "minimax-api": 5,
+};
 
 // 与 Magpie 自身 FreePlan 判据一致（internal/provider/routing.go）。
 function isFreePlan(plan: unknown): boolean {
@@ -299,6 +307,7 @@ function sortMagpieQuotas(entries: any[]): any[] {
   const items = entries.map((entry) => {
     const readTs = parseIsoSec(entry.read_at);
     return {
+      sortPin: entry.paid ? (PAID_PIN_ORDER[entry.provider] ?? 99) : 100,
       sortStale: entry.stale ? 1 : 0,
       sortNotAlert: entry.alert ? 0 : 1,
       sortKind: entry.kind === "subscription" || entry.kind === "plan" ? 0 : 1,
@@ -308,6 +317,7 @@ function sortMagpieQuotas(entries: any[]): any[] {
   });
   items.sort(
     (a, b) =>
+      a.sortPin - b.sortPin ||
       a.sortStale - b.sortStale ||
       a.sortNotAlert - b.sortNotAlert ||
       a.sortKind - b.sortKind ||
