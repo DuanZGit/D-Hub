@@ -106,6 +106,10 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 
 ## 插件 plugins
 
+### [d-effort-magpie](plugins/d-effort-magpie/)
+
+Magpie System One 分类器插件：把路由组判档接入 D-Effort 判档桥，Pi、Claude Code、OpenCode 等共用一套按任务难度选择思考档位的逻辑。安装后将路由组 classifier 指向 `d-effort/router`。Pi 使用 Magpie 时扩展自动让位，避免重复判档。
+
 ### [d-restart](plugins/d-restart/)
 
 pi-web 的安全重启器。普通 `systemctl restart` 会把正在跑的会话全掐断，它做的事是：

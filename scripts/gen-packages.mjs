@@ -34,7 +34,7 @@ const exts = {
   "d-live": ["Rewrites the model's thinking and tool calls into plain-language narration, streamed to a floating strip in pi-web", "extensions/d-live", "./index.ts"],
   "d-split": ["Split a drifted conversation into two sessions at a cut point — the original stays byte-for-byte intact", "extensions/d-split", "./index.ts", { typebox: true }],
   "d-deck": ["Render choices that need the user's decision as an interactive HTML decision deck — cards, options, trade-offs, one-click copy", "extensions/d-deck", "./index.ts", { typebox: true, files: ["index.ts", "assets", "README.md", "README.zh-CN.md"] }],
-  "d-effort": ["Model-aware automatic reasoning levels for pi, with Magpie ownership passthrough", "extensions/d-effort", "./index.ts", { noImage: true }],
+  "d-effort": ["Model-aware automatic reasoning levels for pi, with Magpie ownership passthrough", "extensions/d-effort", "./index.ts", { noImage: true, noRustCore: true, peerDependencies: { "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*" } }],
   "d-usage": [
     "All-in-one usage pill and theme-adaptive popover for the pi-web top bar (AGY quotas · Pi sessions & 7-day totals · Magpie channels)",
     "extensions/d-usage",
@@ -78,7 +78,11 @@ for (const [name, [desc, dir, entry, extra]] of Object.entries(exts)) {
     pi: extra?.noImage ? { extensions: [entry] } : { extensions: [entry], image: image(name) },
     engines: { node: ">=20" },
   };
-  pkg.dependencies = { ...(pkg.dependencies ?? {}), "@duanz/pi-rust-core": `^${coreVersion}` };
+  pkg.dependencies = extra?.noRustCore ? undefined : { ...(pkg.dependencies ?? {}), "@duanz/pi-rust-core": `^${coreVersion}` };
+  if (extra?.peerDependencies) {
+    pkg.peerDependencies = extra.peerDependencies;
+    pkg.peerDependenciesMeta = Object.fromEntries(Object.keys(extra.peerDependencies).map((name) => [name, { optional: true }]));
+  }
   if (extra?.typebox) {
     pkg.peerDependencies = { "@earendil-works/pi-coding-agent": "*", typebox: "*" };
     pkg.peerDependenciesMeta = {
@@ -102,6 +106,17 @@ dr.dependencies = { ...(dr.dependencies ?? {}), "@duanz/pi-rust-core": `^${coreV
 dr.pi = { ...(dr.pi ?? {}), image: image("d-restart") };
 dr.files = ["extensions", "scripts", "README.md", "README.zh-CN.md", "LICENSE"];
 writeFileSync(drPath, JSON.stringify(dr, null, 2) + "\n");
+n++;
+
+// d-effort Magpie provider plugin: standalone npm package, no Pi loader metadata
+const dmPath = "plugins/d-effort-magpie/package.json";
+const dm = JSON.parse(readFileSync(dmPath, "utf8"));
+dm.name = "@duanz/magpie-d-effort";
+dm.version = nextVersion("plugins/d-effort-magpie");
+dm.author = "DuanZ";
+dm.homepage = "https://github.com/DuanZGit/D-Hub/tree/master/plugins/d-effort-magpie";
+dm.repository = { ...REPO, directory: "plugins/d-effort-magpie" };
+writeFileSync(dmPath, JSON.stringify(dm, null, 2) + "\n");
 n++;
 
 // skills 不打包：自建技能只在 GitHub 仓库里做备份，不发 npm

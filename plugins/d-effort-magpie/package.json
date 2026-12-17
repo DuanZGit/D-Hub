@@ -1,0 +1,31 @@
+{
+  "name": "@duanz/magpie-d-effort",
+  "version": "1.0.0",
+  "description": "Magpie System One classifier provider plugin for the D-Effort reasoning router",
+  "type": "module",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "classifier-bridge.py",
+    "tests",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "keywords": [
+    "magpie-plugin",
+    "system-one",
+    "classifier",
+    "reasoning-effort"
+  ],
+  "license": "MIT",
+  "author": "DuanZ",
+  "homepage": "https://github.com/DuanZGit/D-Hub/tree/master/plugins/d-effort-magpie",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuanZGit/D-Hub.git",
+    "directory": "plugins/d-effort-magpie"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

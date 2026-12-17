@@ -67,10 +67,9 @@ function chooseLevel(score: number, model: Model, override?: string): Level | un
 	if (!levels.length) return;
 	const custom = mappingOf(override, model);
 	if (custom) return custom[scoreOf(score)];
-	// Start at low when available; max/xhigh are offered only when Pi explicitly enables them.
-	const first = levels.indexOf("low");
-	const choices = first >= 0 ? levels.slice(first) : levels;
-	return choices[Math.round(scoreOf(score) * (choices.length - 1) / 3)];
+	const targets: Level[] = ["low", "medium", "high", levels.at(-1)!];
+	const fitted = clampThinkingLevel(model, targets[scoreOf(score)]);
+	return fitted === "off" ? levels[0] : fitted;
 }
 
 function textOf(content: unknown): string {

@@ -12,11 +12,13 @@
 pi install npm:@duanz/pi-d-effort
 ```
 
-默认连接 `http://127.0.0.1:18998/bridge`。也可通过 `D_EFFORT_URL` 指向其他 SystemOne 兼容判档服务。接口需接受 Magpie 风格的 `state` + `questions` 请求，并返回 `answers.effort.score`（0–3）。
+扩展直接调用 Pi 内置的 `ctx.modelRegistry.classify()` 和决策模型目录。用 `D_EFFORT_CLASSIFIER=provider/modelId` 选择决策模型，例如已配置并授权的 `typesafe/jev-latest` 或 `openrouter/typesafe/jev-1.14`。否则可设置 `D_EFFORT_URL`，使用已有的 SystemOne 兼容服务（接收 `state`、`questions`，返回 0–3 的 `answers.effort.score`）。
 
 ```sh
-D_EFFORT_URL=http://127.0.0.1:18998/bridge pi
+D_EFFORT_CLASSIFIER=typesafe/jev-latest pi
 ```
+
+不需要另外安装常驻服务。只有已经运行兼容桥接服务时才设置 `D_EFFORT_URL`。
 
 ## 模型适配
 
@@ -40,7 +42,8 @@ Magpie 现有的 `decide=` 外接服务仍是共享分类器的接入点。Magpi
 - `/effort off`：本会话停用自动档位
 - `/effort auto`：重新开启自动档位
 - `D_EFFORT_TIMEOUT_MS`：判档请求超时，默认 1800 毫秒
-- `D_EFFORT_URL`：SystemOne 兼容服务地址
+- `D_EFFORT_CLASSIFIER`：决策模型 `provider/modelId`（未设置 `D_EFFORT_URL` 时需要）
+- `D_EFFORT_URL`：可选的 SystemOne 兼容服务地址
 - `D_EFFORT_MAGPIE_PROVIDERS`：由 Magpie 自己判档的 provider ID，默认 `magpie`
 - `D_EFFORT_MODEL_MAP`：按模型自定义四档映射
 

@@ -106,6 +106,10 @@ Each extension fixes one concrete problem, independently — install only what y
 
 ## Plugins
 
+### [d-effort-magpie](plugins/d-effort-magpie/)
+
+A Magpie System One classifier provider plugin. It connects routing groups to the D-Effort classifier bridge so Pi, Claude Code, OpenCode and other agents share task-aware reasoning levels. Set a group's classifier to `d-effort/router` after installation. The Pi extension yields when the provider is Magpie to prevent double classification.
+
 ### [d-restart](plugins/d-restart/)
 
 A safe restart for pi-web. A plain `systemctl restart` kills every running session; d-restart instead:

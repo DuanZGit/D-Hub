@@ -8,11 +8,13 @@ Model-aware automatic reasoning levels for pi. It asks a configurable SystemOne-
 pi install npm:@duanz/pi-d-effort
 ```
 
-The extension calls `http://127.0.0.1:18998/bridge` by default. Configure the endpoint with `D_EFFORT_URL` when using a different bridge. The endpoint must accept a Magpie-style SystemOne request containing `state` and `questions`, and return `answers.effort.score` from 0 to 3.
+The extension uses pi's native `ctx.modelRegistry.classify()` API and decision-model catalog. Set `D_EFFORT_CLASSIFIER=provider/modelId` to select the decision model, for example a configured `typesafe/jev-latest` or `openrouter/typesafe/jev-1.14`. The decision model must already be authenticated in pi. Alternatively, set `D_EFFORT_URL` to a SystemOne-compatible bridge that accepts `state` and `questions`, and returns `answers.effort.score` from 0 to 3.
 
 ```sh
-D_EFFORT_URL=http://127.0.0.1:18998/bridge pi
+D_EFFORT_CLASSIFIER=typesafe/jev-latest pi
 ```
+
+The extension has no mandatory local service dependency. `D_EFFORT_URL` is only for installations that already run a compatible bridge.
 
 ## How it chooses a level
 
@@ -36,7 +38,8 @@ Magpie's existing `decide=` URL remains the integration point for a shared exter
 - `/effort off` — stop automatic changes for this session
 - `/effort auto` — resume automatic selection
 - `D_EFFORT_TIMEOUT_MS` — request timeout (default 1800 ms)
-- `D_EFFORT_URL` — SystemOne-compatible bridge endpoint
+- `D_EFFORT_CLASSIFIER` — decision model as `provider/modelId` (required unless `D_EFFORT_URL` is set)
+- `D_EFFORT_URL` — optional SystemOne-compatible bridge endpoint
 - `D_EFFORT_MAGPIE_PROVIDERS` — provider IDs that remain Magpie-owned (default `magpie`)
 - `D_EFFORT_MODEL_MAP` — per-model four-tier mapping
 
