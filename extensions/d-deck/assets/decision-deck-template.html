@@ -892,6 +892,137 @@
       100% { transform: translate3d(-3vmax,4vmax,0) scale(.94); }
     }
 
+    /* ═══════════════════════════════════════════════════════════
+       皮肤排版结构：不只是换色，每套皮肤改变整体布局与阅读节奏
+       ═══════════════════════════════════════════════════════════ */
+
+    /* Paper：拆掉卡片盒子，改成报刊式双栏选项 */
+    :root[data-skin="paper"] .container { max-width: 940px; }
+    :root[data-skin="paper"] .header { padding: 36px 0 20px; text-align: center; border-bottom: 3px double var(--rule); }
+    :root[data-skin="paper"] .header h1 { font-size: 34px; }
+    :root[data-skin="paper"] .item-card { border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent; padding: 26px 0; box-shadow: none; }
+    :root[data-skin="paper"] .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+    :root[data-skin="paper"] .option-btn { border-width: 0 0 1px 0; border-radius: 0; padding: 9px 6px; }
+    :root[data-skin="paper"] .option-btn.selected { background: var(--field-alt); color: var(--ink); border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+    :root[data-skin="paper"] .option-btn.selected .opt-note { color: var(--ink-soft); }
+    :root[data-skin="paper"] .option-btn.opt-other.selected { background: var(--sel-other-bg); color: var(--sel-other-fg); }
+
+    /* Editorial：杂志版面，居中大标题 + 首字下沉 + 分栏 */
+    :root[data-skin="editorial"] .container { max-width: 780px; }
+    :root[data-skin="editorial"] .header { text-align: center; padding: 54px 0 26px; border-top: 4px double var(--rule); border-bottom: 1px solid var(--rule); }
+    :root[data-skin="editorial"] .header h1 { font-size: 42px; line-height: 1.05; letter-spacing: -2px; }
+    :root[data-skin="editorial"] .header p { font-style: italic; }
+    :root[data-skin="editorial"] .nav-bar { border-bottom: 4px double var(--rule); }
+    :root[data-skin="editorial"] #cards-container { gap: 42px; margin-top: 32px; }
+    :root[data-skin="editorial"] .item-card { border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent; padding: 0 0 36px; }
+    :root[data-skin="editorial"] .item-card:last-child { border-bottom: 0; }
+    :root[data-skin="editorial"] .item-title > span:last-child { font-size: 26px; }
+    :root[data-skin="editorial"] .item-desc { font-size: 15px; line-height: 2; }
+    :root[data-skin="editorial"] .item-desc::first-letter { font-size: 1.9em; float: left; line-height: .95; padding: 2px 7px 0 0; color: var(--accent); font-weight: 700; }
+    :root[data-skin="editorial"] .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+    :root[data-skin="editorial"] .option-btn { border: 0; border-top: 1px solid var(--ink); border-radius: 0; padding: 10px 0; background: transparent; }
+    :root[data-skin="editorial"] .option-btn.selected { background: transparent; color: var(--ink); border-color: var(--accent); }
+    :root[data-skin="editorial"] .option-btn.selected .opt-label { color: var(--accent); }
+    :root[data-skin="editorial"] .option-btn.selected .opt-note { color: var(--ink-soft); }
+    :root[data-skin="editorial"] .option-btn.opt-other.selected { background: transparent; color: var(--accent); }
+
+    /* Neon：宽屏 + 悬浮胶囊导航 + 双栏发光选项 */
+    :root[data-skin="neon"] .container { max-width: 1040px; }
+    :root[data-skin="neon"] .header { text-align: center; padding: 48px 0 28px; border-bottom: 0; }
+    :root[data-skin="neon"] .header h1 { font-size: 42px; }
+    :root[data-skin="neon"] .header p { max-width: 620px; margin-left: auto; margin-right: auto; }
+    :root[data-skin="neon"] .nav-bar { margin-top: 10px; padding: 10px 16px; background: var(--card-bg); border: 1px solid var(--hair); border-radius: 999px; backdrop-filter: blur(12px); box-shadow: 0 8px 30px -12px rgba(124, 58, 237, .5); }
+    :root[data-skin="neon"] #cards-container { gap: 26px; margin-top: 26px; }
+    :root[data-skin="neon"] .item-card { padding: 26px; border-left: 3px solid var(--accent); }
+    :root[data-skin="neon"] .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    :root[data-skin="neon"] .option-btn { padding: 14px 15px; }
+    :root[data-skin="neon"] .option-btn.selected { box-shadow: 0 0 0 1px var(--accent), 0 0 24px -8px var(--accent); }
+
+    /* Terminal：命令行流式排版，去掉卡片盒子，编号 + [x] 选项 */
+    :root[data-skin="terminal"] .container { max-width: 1080px; padding: 0 24px; }
+    :root[data-skin="terminal"] .header { padding: 34px 0 18px; border-bottom: 1px dashed var(--rule); }
+    :root[data-skin="terminal"] .header h1::before { content: "$ "; color: var(--accent); }
+    :root[data-skin="terminal"] .nav-bar { border-bottom: 1px dashed var(--rule); }
+    :root[data-skin="terminal"] #cards-container { gap: 0; margin-top: 0; counter-reset: card; }
+    :root[data-skin="terminal"] .item-card { position: relative; border: 0; border-bottom: 1px dashed var(--hair); border-radius: 0; background: transparent; padding: 22px 0 22px 44px; box-shadow: none; counter-increment: card; }
+    :root[data-skin="terminal"] .item-card::before { content: "[" counter(card) "]"; position: absolute; left: 0; top: 25px; font: 700 12px/1 var(--font-mono); color: var(--accent); }
+    :root[data-skin="terminal"] .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; margin-top: 14px; }
+    :root[data-skin="terminal"] .option-btn { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 10px; padding: 8px 10px; border: 1px dashed var(--hair); border-radius: 0; background: transparent; }
+    :root[data-skin="terminal"] .option-btn .opt-label::before { content: "[ ] "; color: var(--ink-soft); font-family: var(--font-mono); }
+    :root[data-skin="terminal"] .option-btn.selected .opt-label::before { content: "[x] "; color: var(--accent); }
+    :root[data-skin="terminal"] .option-btn.selected { background: var(--field-alt); color: var(--ink); border-color: var(--accent); }
+    :root[data-skin="terminal"] .option-btn.selected .opt-note { color: var(--ink-soft); }
+    :root[data-skin="terminal"] .option-btn.opt-other.selected { background: var(--sel-other-bg); color: var(--sel-other-fg); }
+
+    /* Brutal：巨型标题 + 双列错位卡片 + 旋转不正 */
+    :root[data-skin="brutal"] .container { max-width: 1100px; }
+    :root[data-skin="brutal"] .header { padding: 44px 0 30px; border-bottom: 4px solid var(--rule); }
+    :root[data-skin="brutal"] .header h1 { font-size: 54px; line-height: .98; letter-spacing: -2px; }
+    :root[data-skin="brutal"] .header p { font-weight: 700; max-width: 680px; }
+    :root[data-skin="brutal"] #cards-container { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; margin-top: 26px; align-items: start; }
+    :root[data-skin="brutal"] .item-card { padding: 24px; animation: none; }
+    :root[data-skin="brutal"] #cards-container .item-card:nth-child(odd) { transform: rotate(-.4deg); }
+    :root[data-skin="brutal"] #cards-container .item-card:nth-child(even) { transform: rotate(.4deg); }
+    :root[data-skin="brutal"] .item-title > span:last-child { font-size: 22px; }
+    :root[data-skin="brutal"] .option-btn { padding: 12px; }
+
+    /* Pastel：窄居中 + 胶囊导航 + 两列软糖选项 + 浮动底栏 */
+    :root[data-skin="pastel"] .container { max-width: 760px; }
+    :root[data-skin="pastel"] .header { text-align: center; padding: 44px 0 18px; border-bottom: 0; }
+    :root[data-skin="pastel"] .header h1 { font-size: 34px; }
+    :root[data-skin="pastel"] .nav-bar { margin-top: 10px; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--hair); border-radius: 999px; backdrop-filter: blur(10px); }
+    :root[data-skin="pastel"] .item-card { padding: 24px; border: 0; box-shadow: var(--card-shadow); }
+    :root[data-skin="pastel"] .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    :root[data-skin="pastel"] .option-btn { background: var(--field-alt); border-color: transparent; }
+
+    /* Forest：带叶标的侧边栏式页头 + 双栏选项 */
+    :root[data-skin="forest"] .container { max-width: 980px; }
+    :root[data-skin="forest"] .header { position: relative; padding: 40px 0 22px 28px; border-bottom: 1px solid var(--rule); }
+    :root[data-skin="forest"] .header::before { content: "✦"; position: absolute; left: 0; top: 42px; color: var(--accent); font-size: 18px; }
+    :root[data-skin="forest"] #cards-container { gap: 18px; }
+    :root[data-skin="forest"] .item-card { padding: 24px 24px 24px 30px; }
+    :root[data-skin="forest"] .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Sunset：居中亮色页头 + 顶部色条卡片 + 双栏选项 */
+    :root[data-skin="sunset"] .container { max-width: 860px; }
+    :root[data-skin="sunset"] .header { text-align: center; padding: 56px 0 30px; border-bottom: 0; }
+    :root[data-skin="sunset"] .header h1 { font-size: 44px; }
+    :root[data-skin="sunset"] .nav-bar { padding: 10px 16px; background: rgba(255, 255, 255, .5); border: 1px solid var(--hair); border-radius: 999px; backdrop-filter: blur(8px); }
+    :root[data-skin="sunset"][data-theme="dark"] .nav-bar { background: rgba(42, 22, 30, .55); }
+    :root[data-skin="sunset"] .item-card { border: 0; border-top: 4px solid var(--accent); padding: 24px; }
+    :root[data-skin="sunset"] .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* 浮动主播报栏：Neon / Pastel / Sunset 居中浮动 */
+    :root[data-skin="neon"] .bottom-dock,
+    :root[data-skin="pastel"] .bottom-dock,
+    :root[data-skin="sunset"] .bottom-dock {
+      left: 50%; right: auto; width: min(860px, 100%); transform: translate(-50%, 101%);
+      border: var(--ctl-w) solid var(--rule); border-radius: 18px 18px 0 0;
+      box-shadow: 0 -12px 40px -22px rgba(0, 0, 0, .35);
+    }
+    :root[data-skin="neon"] .bottom-dock.open,
+    :root[data-skin="pastel"] .bottom-dock.open,
+    :root[data-skin="sunset"] .bottom-dock.open { transform: translate(-50%, 0); }
+
+    /* 皮肤排版小屏回归单栏 */
+    @media (max-width: 760px) {
+      :root[data-skin] .container { max-width: none; }
+      :root[data-skin="paper"] .options-grid,
+      :root[data-skin="editorial"] .options-grid,
+      :root[data-skin="neon"] .options-grid,
+      :root[data-skin="terminal"] .options-grid,
+      :root[data-skin="pastel"] .options-grid,
+      :root[data-skin="forest"] .options-grid,
+      :root[data-skin="sunset"] .options-grid { grid-template-columns: 1fr; }
+      :root[data-skin="brutal"] #cards-container { grid-template-columns: minmax(0, 1fr); }
+      :root[data-skin="brutal"] #cards-container .item-card { min-width: 0; }
+      :root[data-skin="brutal"] #cards-container .item-card:nth-child(n) { transform: none; }
+      :root[data-skin="editorial"] .header h1 { font-size: 32px; letter-spacing: -1.5px; }
+      :root[data-skin="brutal"] .header h1 { font-size: 42px; }
+      :root[data-skin="neon"] .header h1 { font-size: 32px; }
+      :root[data-skin="sunset"] .header h1 { font-size: 34px; }
+    }
+
     /* ── 窄屏 ── */
     @media (max-width: 560px) {
       :root { --pad: 17px; }
