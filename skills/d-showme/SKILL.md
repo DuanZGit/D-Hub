@@ -1,16 +1,19 @@
 ---
-name: show-me
+name: d-showme
 description: >-
-  解释形态阶梯：让「解释」不要停在 markdown 段落，按内容的形状往上选一档 ——
+  解释形态阶梯 + 一页纸排版 + 文档阅读页：让「解释」不要停在 markdown 段落，按内容的形状往上选一档 ——
   受控语言重写 → 图 → 可交互 HTML 页 → 自播放讲解页（打开自己演，替代讲解视频）。
   Use when 用户说「解释/讲一下/讲清楚/帮我理解/我看不懂/说人话/为什么/怎么运作」，
-  或丢来一篇文章、链接、报错要求「阅读理解」；
+  或丢来一篇文章、链接、PDF、报错要求「阅读理解」；
   也用于内容本身有形状的时候：流程、机制、架构、依赖、时序、对比、多方案、长清单。
   用户说「简短说 / 一句话 / 别画」时停在 L0。
 upstream:
   repo: https://github.com/humanlayer/skills
   path: plugins/show-me/skills/show-me
   pin: 653b641
+borrowed:
+  - answer-me-with-html
+  - pdf-to-interactive-web
 
 ---
 
@@ -113,6 +116,34 @@ node scripts/route.mjs "<你要讲的内容，一句话>"     # 1 个推荐 + 2 
 
 **别被自检第 1 条误伤**：那条「不要做成仪表盘」针对的是**讲解型**页面；展示台是**呈现型**，本来就该有图表、数字和轨道。
 
+## 快路：草稿 → 一页排版（am CLI）
+
+内容是一页纸能说清的**结论 / 对比 / 流程 / 状态机 / 架构 / 排错**时，别手写 HTML：只写扩展 Markdown 草稿，
+让 `scripts/am.mjs` 排版。它是单文件 CLI，无依赖，只要 Node 20+。
+
+```bash
+node scripts/am.mjs render - <<'AM_EOF'
+---
+title: 标题
+---
+## A 面板标题
+```flow
+A -> B: 标签
+```
+AM_EOF
+```
+
+- **frontmatter**：`template: sheet`（一屏总览，默认）或 `doc`（线性讲解，3+ 节带目录轨）；`theme: auto|blueprint|shadcn|paper`；`cols`、`file`、`subtitle`。
+- **面板**：`## A 标题 {span=2}`；面板字母可省；`{bare}` 去掉标题栏。
+- **组件按信息形状选**：`flow` / `state` / `er` / `class` / `api` / `sequence` / `tree` / `timeline` / `limits` / `chart` / `annot` / `kv` / `callout` / `ask` / `steps` / `diff`，以及 markdown 表格（状态列写 `ok/no/warn`）。
+- **`ask` 组件**：用户必须先拍板的分叉，写成卡片（`* 推荐项 \| 说明`、`- 其他项`）。
+- **改一个面板不重排全页**：`node scripts/am.mjs patch page.html --panel "面板标题"`。
+- **受控语言检查**：`render` 默认只警告；`--style strict` 不达标不出页。规则来自 ASD-STE100：一句一事、结论先行、不复述、不说「我读了文件」。
+- 语法全文：`node scripts/am.mjs help format`、`am help <组件>`、`am list`；原技能说明见 `references/borrowed/answer-me-with-html.md`。
+
+**什么时候走快路，什么时候套模板**：一页纸、文字+图为主、不需要自播放/强交互 → 快路；
+要动效、可调参数、自播放、拓扑点选 → 走上面的展示台骨架。两条路的交付规则（bundle、write 登记）相同。
+
 ## 图：工具与尺寸
 
 | 要画的图 | 用哪个 |
@@ -164,6 +195,20 @@ pi-web 只把 **`write` / `edit` / `apply_patch` 调用过的路径**当附件�
 
 **验证不靠眼睛猜** —— 横向溢出、JS 语法、外链清单、移动端表格，都有确定性检查；具体命令见 `references/visual-baseline.md` 末尾。
 
+## 读一份材料：文档 / PDF / 长文（阅读理解）
+
+用户丢来一份长文档 / PDF / 文章要「讲清楚」时，先保证**不转述错**，再谈形态。
+
+1. **定范围** —— 超过约 30 页不要整本做，挑自成一体的一节；要全书地图就明说它来自目录。
+2. **定读法** —— 叙事沉浸 / 概念探索 / 查读 / 数据钻取 / 论证拆解，选错读法后面全错（表见 `references/pdf/reading-modes.md`）。
+3. **建事实账本**（写页面之前，最不能跳）—— 每个数字、引语、人名、年份、规则、因果说法列成 `id → 原文页码 → 原句 → 中文转述`；错误几乎都出在转述这一步。逐条对照 `references/pdf/fidelity-checklist.md`。
+4. **定结构** —— 首屏 30 秒版（一句结论 + 一张全局图）；≤7 个场景；默认可见 ≤2500 汉字，多的折叠；≥2 处「先猜再看」；结尾 3 道自测。
+5. **画主视觉** —— 只画 2–4 幅大的；不拿基本几何形拼人、不画卡通脸、不用 emoji；写美术方向不写技法细节。
+6. **写页面** —— 单文件、零外部依赖、出处角标可点回原文、明暗/字号切换、手机竖屏可用；按 `references/pdf/page-contract.md`。
+7. **自检** —— `python3 scripts/audit_html.py <index.html>`（外链、可见字数、角标数、必备功能、带数字的句子）；再挑最硬的 12 处说法回原文逐条核对，对不上就改/删/标「推测」。
+
+完整工作流与反例见 `references/borrowed/pdf-to-interactive-web.md`；单文件提示词见 `references/pdf/prompt-standalone.md`。
+
 ## 参考
 
 | 档 | 读 |
@@ -181,5 +226,14 @@ pi-web 只把 **`write` / `edit` / `apply_patch` 调用过的路径**当附件�
 | 交互情景 · 13 组可玩可演 | `templates/interactive-scenes.html` |
 | Three.js 共享库（模板外链它，交付前由 bundle 内联） | `templates/assets/three.min.js` |
 | 路由打分 / 打包内联 | `scripts/route.mjs`、`scripts/bundle.mjs` |
+| 一页纸草稿渲染 / 面板修补 / 风格检查 | `scripts/am.mjs`（`render` / `patch` / `lint`） |
+| am 快路组件与设置、代码库讲解、讲解视频 | `references/am/`、`references/borrowed/answer-me-with-html.md` |
+| 文档阅读页：读法、事实账本、页面契约、自检 | `references/pdf/`、`scripts/audit_html.py` |
 
 产出默认写到 cwd 下的 `explain/`（用户指定则以用户为准），文件名用内容主题，不用 `output.html`。
+
+## 借鉴与出处
+
+- 骨架、阶梯、模板与脚本来自 [humanlayer/skills](https://github.com/humanlayer/skills) 的 `show-me`（pin `653b641`），本地改写并更名为 `d-showme`。
+- **answer-me-with-html**：草稿→CLI 排版、组件库、STE 受控语言检查、面板 patch —— `scripts/am.mjs`、`references/am/`、`licenses/OFL-Bangers.txt`、`references/borrowed/answer-me-with-html.md`。
+- **pdf-to-interactive-web**：读法分类、事实账本、≤7 场景 / ≤2500 字约束、`audit_html.py` —— `references/pdf/`、`scripts/audit_html.py`、`references/borrowed/pdf-to-interactive-web.md`。

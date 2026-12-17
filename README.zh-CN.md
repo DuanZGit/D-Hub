@@ -120,20 +120,19 @@ d-restart --dry-run        # 只看会动哪些会话
 
 ## 技能 skills
 
-`SKILL.md` 形式的技能，覆盖几块日常：写作去 AI 腔、图解与图表、旅行行程、咖啡萃取、机械原理可视化，以及一批「怎么组织工作流」的元技能（`ask-me`、`show-me`、`ponytail` 家族）。
+`SKILL.md` 形式的技能，覆盖几块日常：写作去 AI 腔、图解与图表、旅行行程、咖啡萃取、机械原理可视化，以及一批「怎么组织工作流」的元技能（`ask-me`、`d-showme`、`ponytail` 家族）。
 
 | 技能 | 用途 |
 |---|---|
 | [ask-me](skills/ask-me/) | 不确定用哪个技能时，让它按当前任务列清单 |
-| [show-me](skills/show-me/) | 解释的形态阶梯：文字 → 图 → 交互页 → 自播放讲解 |
+| [d-showme](skills/d-showme/) | 解释的形态阶梯 + 一页纸排版 + 文档阅读页 |
 | [code-archaeology](skills/code-archaeology/) | 写码前挖 Git 历史，分清「有意设计 / 历史遗留 / 已失效问题」 |
 | [ponytail](skills/ponytail/) | 最懒但能跑通的方案；附 `-audit`/`-debt`/`-gain`/`-help`/`-review` |
 | [DK](skills/DK/) | 做菜、营养、家电数码的日常决策 |
 | [gushen](skills/gushen/) | 每日挂单 + 投研问答 |
 | [teardown](skills/teardown/) | 把真实机械做成可拆解的 3D 交互说明书 |
 | [video-watch](skills/video-watch/) | 把视频压成带时间码的宫格图，真正“看”画面 |
-| [coffee-extraction](skills/coffee-extraction/) | 萃取追踪、设备标定与排障 |
-| [coffee-app-deploy](skills/coffee-app-deploy/) | coffee.duanz.xin 咖啡工坊 PWA 的页面结构与部署 |
+| [coffee](skills/coffee/) | 萃取追踪、设备标定与排障，以及 coffee.duanz.xin 咖啡工坊 PWA 的部署 |
 | [lieflat-less-ai-tone](skills/lieflat-less-ai-tone/) | 按规则改写文字里的 AI 痕迹 |
 | [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | 图解与科技图表 |
 | [handoff](skills/handoff/) | 把当前会话压成交接文档给下一个 agent |

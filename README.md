@@ -120,20 +120,19 @@ Once installed there's a matching agent tool — no terminal switch needed.
 
 ## Skills
 
-`SKILL.md`-style skills covering everyday work: de-AI-toning writing, diagrams and charts, travel itineraries, coffee extraction, mechanical-principle visualisation, plus a set of workflow meta-skills (`ask-me`, `show-me`, the `ponytail` family).
+`SKILL.md`-style skills covering everyday work: de-AI-toning writing, diagrams and charts, travel itineraries, coffee extraction, mechanical-principle visualisation, plus a set of workflow meta-skills (`ask-me`, `d-showme`, the `ponytail` family).
 
 | Skill | Purpose |
 |---|---|
 | [ask-me](skills/ask-me/) | Not sure which skill fits? Lists candidates for the current task |
-| [show-me](skills/show-me/) | The explanation ladder: text → diagram → interactive page → self-playing explainer |
+| [d-showme](skills/d-showme/) | The explanation ladder plus one-page sheet rendering and document reading pages |
 | [code-archaeology](skills/code-archaeology/) | Dig through Git history before writing code; separate intentional design, legacy cruft and dead problems |
 | [ponytail](skills/ponytail/) | The laziest thing that still works; with `-audit`/`-debt`/`-gain`/`-help`/`-review` |
 | [DK](skills/DK/) | Everyday decisions: cooking, nutrition, home appliances and gadgets |
 | [gushen](skills/gushen/) | Daily orders + research Q&A |
 | [teardown](skills/teardown/) | Turn a real machine into a disassemblable 3D interactive manual |
 | [video-watch](skills/video-watch/) | Compress a video into a timestamped grid so the model can actually "see" the frames |
-| [coffee-extraction](skills/coffee-extraction/) | Extraction tracking, device calibration and troubleshooting |
-| [coffee-app-deploy](skills/coffee-app-deploy/) | Page structure and deployment of the coffee.duanz.xin coffee-workshop PWA |
+| [coffee](skills/coffee/) | Extraction tracking, calibration and troubleshooting, plus deployment of the coffee.duanz.xin PWA |
 | [lieflat-less-ai-tone](skills/lieflat-less-ai-tone/) | Rewrite text to remove AI tells, by rule |
 | [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | Diagrams and tech charts |
 | [handoff](skills/handoff/) | Compress the current session into a handoff doc for the next agent |
