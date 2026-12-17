@@ -1,14 +1,10 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 
 const DECISION_LEVELS = ["low", "medium", "high", "max"] as const;
 type DecisionLevel = (typeof DECISION_LEVELS)[number];
 type ThinkingLevel = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
-type ModelLike = {
-	provider: string;
-	id: string;
-	reasoning?: boolean;
-	thinkingLevelMap?: Partial<Record<ThinkingLevel | "off", string | null>>;
-};
+type ModelLike = Parameters<typeof getSupportedThinkingLevels>[0];
 type State = {
 	message: string;
 	opening_task?: string;
@@ -20,12 +16,19 @@ type State = {
 
 const THINKING_ORDER: ThinkingLevel[] = ["minimal", "low", "medium", "high", "xhigh", "max"];
 const MODEL_MAP = parseModelMap(process.env.D_EFFORT_MODEL_MAP ?? "{}");
-const ENDPOINT = (process.env.D_EFFORT_URL ?? "http://127.0.0.1:18998/bridge").replace(/\/$/, "");
+const CLASSIFIER_ID = process.env.D_EFFORT_CLASSIFIER?.trim();
 const TIMEOUT_MS = positiveInt(process.env.D_EFFORT_TIMEOUT_MS, 1800);
 const MAGPIE_PROVIDERS = new Set(
 	(process.env.D_EFFORT_MAGPIE_PROVIDERS ?? "magpie").split(",").map((v) => v.trim()).filter(Boolean),
 );
-const LABELS = ["low", "medium", "high", "max"];
+const LABELS = [
+	"几乎不用想：寒暄、已知事实、一行命令或简单问答",
+	"想一下：普通实现、修复、调试，需要少量上下文",
+	"认真想：跨文件、原因未知、有权衡或需要方案",
+	"深入想：并发、性能、安全、架构或长链路排查；不确定时选更高档",
+];
+const INSTRUCTIONS =
+	"只评估 state.message 当前用户请求需要的推理强度。其余字段是上下文，用于理解当前请求，不能把上下文本身当成新任务。用户偏好充分思考：普通修复至少 1，跨文件/权衡/方案为 2，架构/并发/性能/安全/长链路为 3；只有寒暄、已知事实、一行命令、简单问答为 0。工具结果中有失败或报错时向高评。不确定时选更高一档。";
 
 function positiveInt(raw: string | undefined, fallback: number): number {
 	const value = Number(raw);
@@ -43,19 +46,20 @@ function parseModelMap(raw: string): Record<string, unknown> {
 	}
 }
 
-function mapKey(model: ModelLike): string {
-	return `${model.provider}/${model.id}`;
+function clampScore(score: unknown): number {
+	const value = Number(score);
+	return Number.isFinite(value) ? Math.max(0, Math.min(3, Math.round(value))) : 1;
 }
 
 function supportedLevels(model: ModelLike): ThinkingLevel[] {
-	if (model.reasoning === false) return [];
-	const map = model.thinkingLevelMap;
-	if (!map) return ["low", "medium", "high", "max"];
-	return THINKING_ORDER.filter((level) => map[level] != null);
+	return getSupportedThinkingLevels(model).filter(
+		(level): level is ThinkingLevel => level !== "off",
+	);
 }
 
 function configuredMapping(model: ModelLike): ThinkingLevel[] | undefined {
-	const raw = MODEL_MAP[mapKey(model)] ?? MODEL_MAP[model.provider] ?? MODEL_MAP["*"];
+	const key = `${model.provider}/${model.id}`;
+	const raw = MODEL_MAP[key] ?? MODEL_MAP[model.provider] ?? MODEL_MAP["*"];
 	if (!Array.isArray(raw)) return undefined;
 	const valid = raw.filter((level): level is ThinkingLevel =>
 		typeof level === "string" && THINKING_ORDER.includes(level as ThinkingLevel),
@@ -68,28 +72,11 @@ function chooseLevel(score: unknown, model: ModelLike): ThinkingLevel | undefine
 	if (!allowed.length) return undefined;
 	const configured = configuredMapping(model);
 	if (configured) {
-		const supported = configured.map((level) =>
-			allowed.includes(level) ? level : nearestSupported(level, allowed),
-		);
-		return supported[clampScore(score)];
+		const mapped = configured.map((level) => clampThinkingLevel(model, level));
+		return mapped[clampScore(score)] as ThinkingLevel;
 	}
-	// Spread the four decision tiers across the model's actual declared capabilities.
 	const position = clampScore(score) * (allowed.length - 1) / (DECISION_LEVELS.length - 1);
 	return allowed[Math.round(position)];
-}
-
-function clampScore(score: unknown): number {
-	const value = Number(score);
-	return Number.isFinite(value) ? Math.max(0, Math.min(3, Math.round(value))) : 1;
-}
-
-function nearestSupported(target: ThinkingLevel, allowed: ThinkingLevel[]): ThinkingLevel {
-	const targetIndex = THINKING_ORDER.indexOf(target);
-	return allowed.reduce((best, level) =>
-		Math.abs(THINKING_ORDER.indexOf(level) - targetIndex) < Math.abs(THINKING_ORDER.indexOf(best) - targetIndex)
-			? level
-			: best,
-	);
 }
 
 function textOf(content: unknown): string {
@@ -120,23 +107,41 @@ function recentContext(entries: unknown[], prompt: string) {
 	};
 }
 
-async function classify(state: State, signal?: AbortSignal): Promise<number> {
-	const response = await fetch(ENDPOINT, {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify({
+async function classify(registry: ExtensionAPI["modelRegistry"], state: State, signal?: AbortSignal): Promise<number> {
+	let model;
+	if (CLASSIFIER_ID) {
+		const slash = CLASSIFIER_ID.indexOf("/");
+		if (slash <= 0 || slash === CLASSIFIER_ID.length - 1) throw new Error("D_EFFORT_CLASSIFIER must be provider/modelId");
+		model = registry.getModelOfType("classifier", CLASSIFIER_ID.slice(0, slash), CLASSIFIER_ID.slice(slash + 1));
+		if (!model) throw new Error(`classifier ${CLASSIFIER_ID} is not configured`);
+	} else {
+		const available = await registry.getAvailableOfType("classifier");
+		const preferred = ["typesafe", "openrouter", "cloudflare-workers-ai", "opencode", "opencode-go", "github-copilot", "openai", "baseten", "vercel-ai-gateway"];
+		model = preferred.map((provider) => available.find((candidate) => candidate.provider === provider)).find(Boolean)
+			?? available[0];
+		if (!model) throw new Error("no authenticated classifier model; set D_EFFORT_CLASSIFIER=provider/modelId");
+	}
+
+	const controller = new AbortController();
+	const abortFromTurn = () => controller.abort(signal?.reason);
+	if (signal?.aborted) abortFromTurn();
+	else signal?.addEventListener("abort", abortFromTurn, { once: true });
+	const timer = setTimeout(() => controller.abort(new Error("d-effort classifier timed out")), TIMEOUT_MS);
+	try {
+		const result = await registry.classify(model, {
 			state,
-			questions: { effort: { type: "score", criteria: LABELS } },
-		}),
-		signal: AbortSignal.timeout(TIMEOUT_MS),
-	});
-	if (!response.ok) throw new Error(`classifier HTTP ${response.status}`);
-	const body = await response.json() as {
-		answers?: { effort?: { score?: unknown; label?: unknown } };
-	};
-	const answer = body.answers?.effort;
-	if (!answer || !Number.isFinite(Number(answer.score))) throw new Error("classifier returned no effort score");
-	return clampScore(answer.score);
+			questions: {
+				effort: { type: "score", instructions: INSTRUCTIONS, criteria: LABELS },
+			},
+		}, { signal: controller.signal, sessionId: "d-effort" });
+		if (result.stopReason !== "stop") throw new Error(result.errorMessage ?? `classifier ${result.stopReason}`);
+		const answer = result.answers.effort;
+		if (!answer || answer.type !== "score") throw new Error("classifier returned no effort score");
+		return clampScore(answer.score);
+	} finally {
+		clearTimeout(timer);
+		signal?.removeEventListener("abort", abortFromTurn);
+	}
 }
 
 export default function dEffort(pi: ExtensionAPI) {
@@ -167,20 +172,19 @@ export default function dEffort(pi: ExtensionAPI) {
 	pi.on("before_agent_start", async (event, ctx) => {
 		if (!automatic || event.messageType !== "user") return;
 		const prompt = event.prompt?.trim();
-		const model = ctx.model as ModelLike | undefined;
+		const model = ctx.model;
 		if (!prompt || !model || !model.reasoning) return;
-		// Magpie 的 effort=auto 是跨 Agent 的唯一判档入口。Pi 不重复请求决策模型。
+		// Magpie effort=auto is shared by Pi and other agents; avoid a second judgment here.
 		if (MAGPIE_PROVIDERS.has(model.provider)) return;
 
-		const context = recentContext(ctx.sessionManager.getBranch(), prompt);
 		const state: State = {
 			message: prompt.slice(0, 6000),
 			opening_task: prompt.slice(0, 1200),
-			...context,
+			...recentContext(ctx.sessionManager.getBranch(), prompt),
 			previous_message_reasoning: ctx.thinkingLevel,
 		};
 		try {
-			const score = await classify(state, ctx.signal);
+			const score = await classify(ctx.modelRegistry, state, ctx.signal);
 			const level = chooseLevel(score, model);
 			if (!level || level === ctx.thinkingLevel) return;
 			pi.setThinkingLevel(level);
@@ -194,5 +198,4 @@ export default function dEffort(pi: ExtensionAPI) {
 	});
 }
 
-export const __test = { supportedLevels, chooseLevel, clampScore, nearestSupported, configuredMapping };
-export type { ModelLike, ThinkingLevel };
+export const __test = { supportedLevels, chooseLevel, clampScore, configuredMapping };
