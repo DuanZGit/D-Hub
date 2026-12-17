@@ -1,0 +1,15 @@
+# d-deck (Decision Deck)
+
+Turn decisions that need the user's input into a single interactive HTML page: cards, options, background, trade-offs, recommended choice, and a one-click copyable prompt back to the agent.
+
+## Install
+
+```bash
+pi install npm:@duanz/pi-d-deck
+```
+
+The extension registers the `d_deck` tool. The model passes structured cards; the code renders the HTML with the bundled template (`assets/deck.py` + `assets/decision-deck-template.html`).
+
+Output goes to `<cwd>/docs/<title>.html` (or an explicit `output` path), plus a sibling `.deck.md` shorthand source.
+
+A standalone skill version lives in `skills/d-deck/` for agents without the extension.

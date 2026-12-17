@@ -1,0 +1,49 @@
+{
+  "name": "@duanz/pi-d-deck",
+  "version": "1.0.0",
+  "description": "Render choices that need the user's decision as an interactive HTML decision deck — cards, options, trade-offs, one-click copy",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi-web"
+  ],
+  "license": "MIT",
+  "author": "DuanZ",
+  "homepage": "https://github.com/DuanZGit/D-Hub/tree/master/extensions/d-deck",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuanZGit/D-Hub.git",
+    "directory": "extensions/d-deck"
+  },
+  "files": [
+    "index.ts",
+    "assets",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "image": "https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/covers/d-deck.png"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@duanz/pi-rust-core": "^1.0.3"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  }
+}

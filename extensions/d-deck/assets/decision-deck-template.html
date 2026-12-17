@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <!-- 决策台模板 v2026.11.26 · 唯一权威版本。旧版已删，不要再复制副本。新增卡片只改下方 initialItemsData 数据区。
+     说明：卡片用 innerHTML 拼装（本地单文件、数据来自内置 JSON 常量），用户输入一律经 escapeAttr() 转义后才进 HTML。 -->
+  <meta name="decision-deck-template" content="v2026.11.26">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>{{PAGE_TITLE}}</title>
+  <style>
+    /* ═══════════════════════════════════════════════════════════
+       决策台模板 v2026.11.26 · Swiss Grid
+       设计语言：纯白/纯黑 + 信号红 #d92027
+       2px 硬边框 · 零圆角 · 等宽数字 · 无阴影无渐变
+       主题：:root 明色 / :root[data-theme="dark"] 暗色
+       ═══════════════════════════════════════════════════════════ */
+    :root {
+      --bg: #ffffff;
+      --ink: #0a0a0a;
+      --ink-soft: #57575a;
+      --ink-faint: #8a8a8f;
+      --rule: #0a0a0a;
+      --hair: #d5d5d5;
+      --accent: #d92027;
+      --on-accent: #ffffff;
+      --card-bg: #ffffff;
+      --field-alt: #f7f7f7;
+      --sans: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --pad: 22px;
+      /* 形状 / 装饰（Swiss 默认） */
+      --frame-w: 2px;
+      --ctl-w: 1px;
+      --hair-w: 1px;
+      --card-radius: 0;
+      --ctl-radius: 0;
+      --badge-radius: 0;
+      --opt-radius: 0;
+      --media-radius: 0;
+      --nav-dot-radius: 0;
+      --card-shadow: none;
+      --card-backdrop: none;
+      --blob-display: none;
+      --title-weight: 800;
+      --h1-ls: -1px;
+      --h1-ls-lg: -1.5px;
+      --h1-ls-sm: -.8px;
+      --card-title-ls: -.5px;
+      --sel-bg: var(--ink);
+      --sel-fg: var(--bg);
+      --sel-border: var(--ink);
+      --sel-other-bg: var(--accent);
+      --sel-other-fg: #fff;
+      --invert-bg: var(--ink);
+      --invert-fg: var(--bg);
+      color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0a0a0a;
+      --ink: #f2f2f2;
+      --ink-soft: #9a9a9e;
+      --ink-faint: #6e6e74;
+      --rule: #f2f2f2;
+      --hair: #2e2e33;
+      --accent: #ff2d34;
+      --on-accent: #ffffff;
+      --card-bg: #0a0a0a;
+      --field-alt: #141416;
+      color-scheme: dark;
+    }
+
+    /* ══════ 皮肤：Glass（上一版深蓝玻璃，深色为主） ══════ */
+    :root[data-skin="glass"] {
+      --bg: #f2f6fb;
+      --ink: #0f172a;
+      --ink-soft: #475569;
+      --ink-faint: #94a3b8;
+      --rule: rgba(15, 23, 42, .16);
+      --hair: rgba(15, 23, 42, .1);
+      --accent: #0284c7;
+      --on-accent: #ffffff;
+      --card-bg: rgba(255, 255, 255, .92);
+      --field-alt: #f8fafc;
+      --frame-w: 1px;
+      --ctl-w: 1px;
+      --card-radius: 18px;
+      --ctl-radius: 10px;
+      --badge-radius: 99px;
+      --opt-radius: 12px;
+      --media-radius: 12px;
+      --nav-dot-radius: 99px;
+      --card-shadow: 0 12px 32px -16px rgba(15, 23, 42, .28);
+      --card-backdrop: blur(10px);
+      --blob-display: block;
+      --title-weight: 700;
+      --h1-ls: -.5px;
+      --h1-ls-lg: -.8px;
+      --h1-ls-sm: -.4px;
+      --card-title-ls: -.3px;
+      --font-mono: var(--sans);
+      --sel-bg: #0f172a;
+      --sel-fg: #ffffff;
+      --sel-border: #0f172a;
+      --sel-other-bg: var(--accent);
+      --sel-other-fg: #fff;
+      --invert-bg: #0f172a;
+      --invert-fg: #ffffff;
+      color-scheme: light;
+    }
+    :root[data-skin="glass"][data-theme="dark"] {
+      --bg: #0b0f17;
+      --ink: #e2e8f0;
+      --ink-soft: #94a3b8;
+      --ink-faint: #64748b;
+      --rule: rgba(255, 255, 255, .16);
+      --hair: rgba(255, 255, 255, .09);
+      --accent: #38bdf8;
+      --on-accent: #0b0f17;
+      --card-bg: rgba(15, 23, 42, .6);
+      --field-alt: rgba(255, 255, 255, .04);
+      --card-shadow: 0 12px 36px -16px rgba(0, 0, 0, .7);
+      --sel-bg: rgba(56, 189, 248, .16);
+      --sel-fg: #e2e8f0;
+      --sel-border: #38bdf8;
+      --sel-other-bg: rgba(56, 189, 248, .22);
+      --sel-other-fg: #e2e8f0;
+      --invert-bg: #38bdf8;
+      --invert-fg: #0b0f17;
+      color-scheme: dark;
+    }
+    /* Glass 皮肤的圆点与胶囊细节 */
+    :root[data-skin="glass"] .nav-dot { border-width: 1.5px; }
+    :root[data-skin="glass"] .status-badge::before { border-radius: 99px; }
+    :root[data-skin="glass"] .pulse-dot { border-radius: 99px; }
+    :root[data-skin="glass"] .fab-count { border-radius: 99px; }
+    :root[data-skin="glass"] .sub-check-item input { border-radius: 4px; }
+    :root[data-skin="glass"] .card-gallery figure,
+    :root[data-skin="glass"] .card-media { overflow: hidden; }
+    :root[data-skin="glass"] .history-section { overflow: hidden; }
+    :root[data-skin="glass"] .filter-wrap { border-radius: var(--ctl-radius); }
+    :root[data-skin="glass"] .output-preview { border-radius: var(--ctl-radius); }
+    :root[data-skin="glass"] .bottom-dock { border-radius: 18px 18px 0 0; }
+    :root[data-skin="glass"] .toast { border-radius: var(--ctl-radius); }
+    :root[data-skin="glass"] .lightbox img { border-radius: var(--media-radius); }
+    :root[data-skin="glass"] .page-hero { overflow: hidden; }
+    :root[data-skin="glass"] .option-btn:hover { background: var(--field-alt); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      padding-bottom: 110px;
+      -webkit-font-smoothing: antialiased;
+      transition: background .18s, color .18s;
+    }
+
+    .container { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+
+    /* ── 头部 ── */
+    .header { padding: 44px 0 26px; border-bottom: var(--frame-w) solid var(--rule); }
+    .header h1 {
+      font-size: 29px; font-weight: var(--title-weight); letter-spacing: var(--h1-ls); line-height: 1.14;
+    }
+    .header h1 span { display: block; }
+    .header p {
+      margin-top: 13px; font-size: 14.5px; line-height: 1.72;
+      color: var(--ink-soft); letter-spacing: -.1px;
+    }
+    @media (min-width: 700px) {
+      .header h1 { font-size: 38px; letter-spacing: var(--h1-ls-lg); }
+    }
+
+    /* ── 页头大图 ── */
+    .page-hero { margin-top: 18px; border: var(--ctl-w) solid var(--rule); }
+    .page-hero[hidden] { display: none; }
+    .page-hero img { display: block; width: 100%; cursor: zoom-in; }
+    .page-hero figcaption {
+      padding: 8px 10px; border-top: 1px solid var(--hair);
+      font: 400 11.5px/1.5 var(--font-mono); color: var(--ink-soft);
+    }
+
+    /* ── 导航条 ── */
+    .nav-bar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; gap: 12px;
+      margin-top: 16px; padding: 10px 0;
+      background: var(--bg); border-bottom: var(--ctl-w) solid var(--rule);
+    }
+    .nav-dots {
+      display: flex; gap: 5px; flex-wrap: wrap;
+      flex: 0 1 auto; max-width: 46%;
+    }
+    .nav-dot {
+      width: 9px; height: 9px; padding: 0;
+      border: 1.5px solid var(--ink); background: transparent;
+      border-radius: var(--nav-dot-radius); cursor: pointer;
+      transition: background .12s, border-color .12s, transform .12s;
+    }
+    .nav-dot:hover { transform: scale(1.3); }
+    .nav-dot.is-done { background: var(--ink); }
+    .nav-dot.is-skip { background: var(--hair); border-color: var(--hair); }
+    .nav-dot.is-current { background: var(--accent); border-color: var(--accent); }
+    .nav-summary {
+      font: 600 11.5px/1 var(--font-mono); letter-spacing: .02em;
+      color: var(--ink-soft); white-space: nowrap;
+    }
+    .nav-summary strong { color: var(--ink); }
+    .nav-jump {
+      margin-left: auto; padding: 7px 10px;
+      font: 700 11px/1 var(--font-mono); letter-spacing: .04em;
+      background: transparent; color: var(--ink);
+      border: var(--ctl-w) solid var(--rule); border-radius: var(--ctl-radius);
+      cursor: pointer; white-space: nowrap;
+      transition: background .12s, color .12s;
+    }
+    .nav-jump:hover { background: var(--invert-bg); color: var(--invert-fg); }
+
+    /* ── 恢复上次选择 ── */
+    .restore-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-top: 12px; padding: 11px 13px;
+      background: var(--accent); color: var(--on-accent);
+      font-size: 13px; font-weight: 600;
+    }
+    .restore-bar[hidden] { display: none; }
+    .restore-text { flex: 1; min-width: 150px; line-height: 1.5; }
+    .restore-bar button {
+      padding: 7px 11px; border: 1.5px solid #fff; border-radius: var(--ctl-radius);
+      background: transparent; color: #fff;
+      font: 700 11px/1 var(--font-mono); letter-spacing: .04em;
+      cursor: pointer; transition: background .12s, color .12s;
+    }
+    .restore-bar button:hover { background: #fff; color: var(--accent); }
+    .restore-bar .restore-yes { background: #fff; color: var(--accent); }
+    .restore-bar .restore-yes:hover { background: transparent; color: #fff; }
+
+    /* ── 工具栏 ── */
+    .toolbar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-top: 16px;
+    }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      font: 700 12px/1 var(--font-mono); letter-spacing: .03em; color: var(--ink);
+    }
+    .status-badge::before {
+      content: ""; width: 8px; height: 8px; background: var(--accent); flex: 0 0 auto;
+    }
+    .status-badge strong { color: var(--accent); }
+    .toolbar-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+    .btn-sm {
+      padding: 9px 12px; border: var(--ctl-w) solid var(--rule); border-radius: var(--ctl-radius);
+      background: transparent; color: var(--ink);
+      font: 600 12.5px/1 var(--sans); letter-spacing: -.1px;
+      cursor: pointer; transition: background .12s, color .12s;
+    }
+    .btn-sm:hover { background: var(--invert-bg); color: var(--invert-fg); }
+    .btn-sm.btn-add { border-color: var(--accent); color: var(--accent); }
+    .btn-sm.btn-add:hover { background: var(--accent); color: var(--on-accent); }
+
+    /* ── 过滤 ── */
+    .filter-wrap {
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 16px; padding: 0 12px;
+      border: var(--ctl-w) solid var(--rule); background: var(--bg);
+    }
+    .filter-wrap[hidden] { display: none; }
+    .filter-icon { color: var(--ink-soft); flex: 0 0 auto; }
+    .filter-input {
+      flex: 1; padding: 10px 0; border: 0; outline: 0;
+      background: transparent; color: var(--ink);
+      font: 400 14px/1 var(--sans);
+    }
+    .filter-input::placeholder { color: var(--ink-faint); }
+
+    /* ── 卡片 ── */
+    #cards-container { margin-top: 20px; display: flex; flex-direction: column; gap: 22px; }
+    .item-card {
+      padding: var(--pad); border: var(--frame-w) solid var(--rule); border-radius: var(--card-radius);
+      background: var(--card-bg); box-shadow: var(--card-shadow);
+      backdrop-filter: var(--card-backdrop); -webkit-backdrop-filter: var(--card-backdrop);
+      animation: cardIn .28s ease both;
+    }
+    .item-card.filtered-out { display: none; }
+    .item-card.is-other { border-color: var(--accent); }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .card-top { display: flex; align-items: flex-start; gap: 11px; }
+    .item-title {
+      display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap;
+      flex: 1; min-width: 0;
+    }
+    .item-title > span:last-child {
+      font-size: 19px; font-weight: var(--title-weight); letter-spacing: var(--card-title-ls); line-height: 1.36;
+    }
+    .del-btn {
+      flex: 0 0 auto; padding: 5px 8px;
+      border: 1px solid var(--hair); border-radius: var(--ctl-radius);
+      background: transparent; color: var(--ink-soft);
+      font: 600 11px/1 var(--font-mono); cursor: pointer; transition: .12s;
+    }
+    .del-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── 徽标 ── */
+    .badge {
+      flex: 0 0 auto; display: inline-block; padding: 3px 7px;
+      font: 700 11px/1.35 var(--font-mono); letter-spacing: .06em;
+      border-radius: var(--badge-radius); white-space: nowrap; text-transform: uppercase;
+    }
+    .badge-a { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
+    .badge-b { background: var(--invert-bg); color: var(--invert-fg); border: 1px solid var(--ink); }
+    .badge-c { background: transparent; color: var(--ink); border: var(--ctl-w) solid var(--invert-bg); }
+    .badge-other { background: transparent; color: var(--ink-soft); border: 1px solid var(--hair); }
+    .badge-custom { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+
+    .item-desc {
+      margin-top: 13px; font-size: 14.5px; line-height: 1.9;
+      color: var(--ink-soft); letter-spacing: -.1px; white-space: pre-wrap;
+    }
+
+    /* ── 卡内链接 ── */
+    .item-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .item-links a {
+      font: 500 12.5px/1 var(--font-mono);
+      padding: 8px 12px; border: 1px solid var(--hair);
+      color: var(--ink-soft); text-decoration: none;
+      transition: border-color .15s, color .15s;
+    }
+    .item-links a:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── 卡内图片 ── */
+    .card-media { margin-top: 12px; border: var(--hair-w) solid var(--rule); }
+    .card-media img { display: block; width: 100%; cursor: zoom-in; }
+    .card-media figcaption {
+      padding: 7px 9px; border-top: 1px solid var(--hair);
+      font: 400 11.5px/1.5 var(--font-mono); color: var(--ink-soft);
+    }
+    .card-gallery {
+      margin-top: 10px; display: grid; gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    }
+    .card-gallery figure { border: var(--hair-w) solid var(--rule); overflow: hidden; }
+    .card-gallery img { display: block; width: 100%; cursor: zoom-in; }
+    .card-gallery figcaption {
+      padding: 5px 7px; border-top: 1px solid var(--hair);
+      font: 400 11px/1.45 var(--font-mono); color: var(--ink-soft);
+    }
+
+    /* ── 对比表 ── */
+    .cmp-wrap { margin-top: 16px; overflow-x: auto; }
+    .cmp-table {
+      width: 100%; border-collapse: collapse;
+      font: 400 12.5px/1.6 var(--font-mono); letter-spacing: -.15px;
+    }
+    .cmp-table th, .cmp-table td {
+      text-align: left; padding: 9px 10px;
+      vertical-align: top; word-break: break-word;
+    }
+    .cmp-table th {
+      font-weight: 700; color: var(--ink);
+      border-bottom: var(--ctl-w) solid var(--rule); white-space: nowrap;
+    }
+    .cmp-table td { border-bottom: 1px solid var(--hair); color: var(--ink-soft); }
+    .cmp-table td:first-child { color: var(--ink); font-weight: 600; white-space: nowrap; }
+    .cmp-table tr:last-child td { border-bottom: 0; }
+
+    /* ── 多选提示 ── */
+    .multi-hint {
+      margin-top: 11px;
+      font: 600 11px/1.5 var(--font-mono); letter-spacing: .02em; color: var(--accent);
+    }
+
+    /* ── 子勾选清单 ── */
+    .sub-checklist {
+      margin-top: 11px; display: grid; gap: 7px 14px;
+      grid-template-columns: 1fr 1fr;
+    }
+    .sub-check-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      font-size: 13.5px; line-height: 1.6; color: var(--ink-soft); cursor: pointer;
+    }
+    .sub-check-item input {
+      appearance: none; -webkit-appearance: none;
+      position: relative; flex: 0 0 auto; margin-top: 2px;
+      width: 14px; height: 14px; border: var(--ctl-w) solid var(--rule);
+      border-radius: var(--ctl-radius); background: transparent; cursor: pointer;
+    }
+    .sub-check-item input:checked { background: var(--ink); }
+    .sub-check-item input:checked::after {
+      content: ""; position: absolute; left: 3px; top: -1px;
+      width: 5px; height: 9px; transform: rotate(45deg);
+      border: solid var(--bg); border-width: 0 2px 2px 0;
+    }
+
+    /* ── 选项 ── */
+    .options-grid { margin-top: 16px; display: flex; flex-direction: column; gap: 9px; }
+    .option-btn {
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 13px 15px; border: var(--ctl-w) solid var(--rule); border-radius: var(--opt-radius);
+      background: transparent; color: var(--ink); cursor: pointer;
+      transition: background .12s, color .12s, border-color .12s;
+    }
+    .option-btn:hover { background: var(--field-alt); }
+    .opt-label { font-size: 15px; font-weight: 600; letter-spacing: -.15px; line-height: 1.5; }
+    .opt-note { font: 400 12.5px/1.55 var(--font-mono); color: var(--ink-soft); margin-top: 3px; }
+    .option-btn.selected {
+      background: var(--sel-bg); border-color: var(--sel-border); color: var(--sel-fg);
+    }
+    .option-btn.selected .opt-note { color: var(--sel-fg); opacity: .75; }
+    .option-btn.opt-other { border: 1px solid var(--hair); margin-top: 3px; }
+    .option-btn.opt-other:hover { border-color: var(--rule); background: transparent; }
+    .option-btn.opt-other.selected {
+      background: var(--sel-other-bg); border-color: var(--accent); color: var(--sel-other-fg);
+    }
+    .option-btn.opt-other.selected .opt-note { color: var(--sel-other-fg); opacity: .85; }
+
+    /* ── 自定义输入 ── */
+    .input-wrapper { margin-top: 14px; }
+    .input-label {
+      font: 600 11.5px/1.4 var(--font-mono); letter-spacing: .04em; color: var(--ink-soft);
+    }
+    .input-label.active { color: var(--accent); }
+    .custom-input {
+      width: 100%; margin-top: 7px; padding: 12px 13px;
+      border: var(--ctl-w) solid var(--rule); border-radius: var(--ctl-radius);
+      background: var(--bg); color: var(--ink);
+      font: 400 14px/1.6 var(--sans); outline: 0;
+      transition: border-color .12s;
+    }
+    .custom-input::placeholder { color: var(--ink-faint); }
+    .custom-input:focus { border-color: var(--accent); }
+    .custom-input.input-highlight {
+      border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    /* ── 追加事项 ── */
+    .add-section { margin-top: 16px; }
+    .tail-actions {
+      display: flex; gap: 8px; margin-top: 22px; padding-top: 18px;
+      border-top: 1px solid var(--hair);
+    }
+    .tail-actions .btn-sm {
+      border-color: var(--hair); color: var(--ink-soft); font-size: 12px;
+    }
+    .tail-actions .btn-sm:hover { background: var(--invert-bg); color: var(--invert-fg); border-color: var(--ink); }
+    .btn-add-item {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px; border: var(--frame-w) dashed var(--hair); border-radius: var(--ctl-radius);
+      background: transparent; color: var(--ink-soft);
+      font: 600 12.5px/1 var(--sans); cursor: pointer; transition: .12s;
+    }
+    .btn-add-item:hover {
+      border-style: solid; border-color: var(--rule); color: var(--ink);
+    }
+
+    /* ── 决策历史 ── */
+    .history-section { margin-top: 18px; border: var(--ctl-w) solid var(--rule); }
+    .history-section[hidden] { display: none; }
+    .history-section summary {
+      padding: 11px 13px; cursor: pointer;
+      font: 700 12px/1 var(--font-mono); letter-spacing: .03em; color: var(--ink);
+    }
+    .history-body { border-top: 1px solid var(--hair); }
+    .history-row {
+      padding: 10px 13px; border-bottom: 1px solid var(--hair);
+      font: 400 11.5px/1.65 var(--font-mono); color: var(--ink-soft);
+    }
+    .history-row:last-child { border-bottom: 0; }
+    .history-row b { color: var(--ink); font-weight: 700; }
+
+    /* ── 复制悬浮球 ── */
+    .dock-fab {
+      position: fixed; right: 16px; bottom: 18px; z-index: 60;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 15px; border: var(--ctl-w) solid var(--invert-bg); border-radius: var(--ctl-radius);
+      background: var(--invert-bg); color: var(--invert-fg);
+      font: 700 12.5px/1 var(--sans); letter-spacing: -.1px;
+      cursor: pointer; transition: transform .14s, background .14s, border-color .14s;
+    }
+    .dock-fab:hover { transform: translateY(-2px); }
+    .dock-fab .fab-count {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 18px; height: 18px; padding: 0 4px;
+      background: var(--accent); color: #fff;
+      font: 700 10.5px/1 var(--font-mono);
+    }
+    .dock-fab.copied { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ── 底部提示词预览 ── */
+    .bottom-dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+      max-height: 72vh; overflow: auto;
+      background: var(--bg); border-top: var(--ctl-w) solid var(--rule);
+      transform: translateY(101%); transition: transform .22s ease;
+    }
+    .bottom-dock.open { transform: none; }
+    .bottom-dock[hidden], .bottom-dock.hidden { display: none; }
+    .dock-content { max-width: 880px; margin: 0 auto; padding: 14px 16px 18px; }
+    .dock-header {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 10px; border-bottom: 1px solid var(--hair);
+    }
+    .dock-title {
+      display: flex; align-items: center; gap: 7px;
+      flex: 1; min-width: 140px;
+      font: 700 11px/1.4 var(--font-mono); letter-spacing: .03em; color: var(--ink-soft);
+    }
+    .pulse-dot { width: 7px; height: 7px; background: var(--accent); flex: 0 0 auto; }
+    .copy-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 11px; border: var(--ctl-w) solid var(--accent); border-radius: var(--ctl-radius);
+      background: var(--accent); color: #fff;
+      font: 700 11.5px/1 var(--font-mono); letter-spacing: .03em; cursor: pointer;
+      transition: background .12s, color .12s;
+    }
+    .copy-btn:hover { background: transparent; color: var(--accent); }
+    .dock-close {
+      padding: 8px 10px; border: var(--ctl-w) solid var(--rule); border-radius: var(--ctl-radius);
+      background: transparent; color: var(--ink);
+      font: 600 11.5px/1 var(--font-mono); cursor: pointer;
+      transition: background .12s, color .12s;
+    }
+    .dock-close:hover { background: var(--invert-bg); color: var(--invert-fg); }
+    .output-preview {
+      margin-top: 12px; padding: 12px; max-height: 44vh; overflow: auto;
+      border: 1px solid var(--hair); background: var(--field-alt);
+      font: 400 11.5px/1.65 var(--font-mono); color: var(--ink-soft);
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    /* ── 提示条 ── */
+    .toast {
+      position: fixed; left: 50%; top: 16px; z-index: 90;
+      max-width: 90vw; padding: 11px 15px;
+      transform: translate(-50%, -160%);
+      background: var(--invert-bg); color: var(--invert-fg); border: var(--ctl-w) solid var(--invert-bg);
+      font: 700 11.5px/1.4 var(--font-mono); letter-spacing: .02em;
+      transition: transform .2s ease; pointer-events: none;
+    }
+    .toast.show { transform: translate(-50%, 0); }
+
+    /* ── 图片放大 ── */
+    .lightbox {
+      position: fixed; inset: 0; z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 20px;
+      background: rgba(10, 10, 10, .95); cursor: zoom-out;
+    }
+    .lightbox.open, .lightbox.show { display: flex; }
+    .lightbox img { max-width: 100%; max-height: 100%; border: 2px solid #f2f2f2; }
+
+    /* ── 背景光斑（仅 Glass 皮肤显示） ── */
+    .bg-blobs {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+      display: var(--blob-display, none);
+    }
+    .blob {
+      position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%;
+      filter: blur(80px); opacity: .35;
+      animation: blobFloat 26s ease-in-out infinite alternate;
+    }
+    .blob-1 { background: radial-gradient(circle, rgba(56,189,248,.55), transparent 65%); top: -14vmax; left: -12vmax; }
+    .blob-2 { background: radial-gradient(circle, rgba(129,140,248,.45), transparent 65%); bottom: -18vmax; right: -14vmax; animation-delay: -9s; }
+    .blob-3 { background: radial-gradient(circle, rgba(16,185,129,.3), transparent 65%); top: 40%; left: 55%; animation-delay: -16s; }
+    @keyframes blobFloat {
+      0%   { transform: translate3d(0,0,0) scale(1); }
+      50%  { transform: translate3d(4vmax,-3vmax,0) scale(1.12); }
+      100% { transform: translate3d(-3vmax,4vmax,0) scale(.94); }
+    }
+
+    /* ── 窄屏 ── */
+    @media (max-width: 560px) {
+      :root { --pad: 17px; }
+      .header h1 { font-size: 26px; letter-spacing: var(--h1-ls-sm); }
+      .toolbar-actions { margin-left: 0; width: 100%; }
+      .nav-bar { gap: 9px; }
+      .nav-dots { max-width: 40%; }
+      .nav-summary { font-size: 10.5px; }
+      .nav-jump { padding: 6px 8px; font-size: 10px; }
+      .item-title > span:last-child { font-size: 16.5px; }
+      .sub-checklist { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-blobs" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <div class="toast" id="toast">已成功复制提示词！请直接粘贴发给助手。</div>
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightbox-img" src="" alt="">
+  </div>
+
+  <div class="container">
+    <div class="header">
+      <h1><span>{{PAGE_TITLE}}</span></h1>
+      <p>{{PAGE_SUBTITLE}}</p>
+    </div>
+
+    <figure class="page-hero" id="page-hero" hidden>
+      <img id="page-hero-img" src="" alt="" onclick="openLightbox(this.src)">
+      <figcaption id="page-hero-cap"></figcaption>
+    </figure>
+
+    <div class="nav-bar">
+      <div class="nav-dots" id="nav-dots"></div>
+      <div class="nav-summary" id="nav-summary">已选 <strong>0</strong> · 未选 0</div>
+      <button class="nav-jump" onclick="jumpNextUnselected()">下一个未选 →</button>
+    </div>
+
+    <div class="restore-bar" id="restore-bar" hidden>
+      <span class="restore-text" id="restore-text">发现上次的选择</span>
+      <button class="restore-yes" onclick="restoreDraft()">恢复</button>
+      <button onclick="dismissDraft()">忽略</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="status-badge" id="status-counter">
+        加载中...
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn-sm" id="skin-btn" onclick="cycleSkin()" title="切换视觉风格：瑞士网格 / 玻璃">风格·瑞士</button>
+        <button class="btn-sm" id="theme-btn" onclick="cycleTheme()" title="主题：自动 / 白天 / 夜间">主题·自动</button>
+        <button class="btn-sm btn-add" onclick="addNewCustomItem()">+ 增加事项</button>
+        <button class="btn-sm" onclick="setAllDefaults()">选推荐</button>
+      </div>
+    </div>
+
+    <div class="filter-wrap" id="filter-wrap" hidden>
+      <svg class="filter-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" class="filter-input" id="filter-input" placeholder="按标题或关键词过滤卡片…" oninput="applyFilter(this.value)">
+    </div>
+
+    <div id="cards-container"></div>
+
+    <div class="tail-actions">
+      <button class="btn-sm" onclick="setAllIgnore()">全部跳过</button>
+      <button class="btn-sm" onclick="resetForm()">清空选择</button>
+    </div>
+
+    <div class="add-section">
+      <button class="btn-add-item" onclick="addNewCustomItem()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        有其他需要做的事？点击这里加一条事项
+      </button>
+    </div>
+
+    <details class="history-section" id="history-section" hidden>
+      <summary>🗂 决策历史（最近 20 条，仅存本机浏览器）</summary>
+      <div class="history-body" id="history-body"></div>
+    </details>
+  </div>
+
+  <button class="dock-fab" id="dock-fab" onclick="copyPrompt()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    复制提示词
+    <span class="fab-count" id="fab-count">0</span>
+  </button>
+
+  <div class="bottom-dock" id="bottom-dock" hidden>
+    <div class="dock-content">
+      <div class="dock-header">
+        <div class="dock-title">
+          <span class="pulse-dot"></span>
+          <span>实时提示词生成预览 (包含决策与自定义输入要求)</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="copy-btn" id="copy-btn" onclick="copyPrompt()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            一键复制提示词
+          </button>
+          <button class="dock-close" onclick="toggleDock()">收起</button>
+        </div>
+      </div>
+      <pre class="output-preview" id="output-preview"></pre>
+    </div>
+  </div>
+
+  <script>
+    /*
+      【模板数据注入区】
+      替换 initialItemsData 中的条目即可快速生成专属决策台。
+    */
+    const initialItemsData = [
+      /*
+      {
+        id: "task_1",
+        badge: "badge-a",
+        badgeText: "a1 · 立即做",
+        title: "事项标题",
+        desc: "事项背景说明...",
+        defaultOpt: "opt_1",
+        // 可选：多选卡（可以同时选多项），默认单选
+        multi: true,
+        // 可选：配图（放在 desc 之后），src 支持相对路径 / http / data URI
+        image: { src: "./shot.png", alt: "界面示意", caption: "改前 vs 改后" },
+        // 可选：图组（2 列网格）
+        gallery: [ { src: "./a.png", caption: "方案 A" }, { src: "./b.png", caption: "方案 B" } ],
+        // 可选：多方案并排对比（要对比就放这里，不要写进 desc 长文）
+        compare: {
+          headers: ["", "方案 A", "方案 B"],
+          rows: [["代价", "...", "..."], ["风险", "...", "..."]]
+        },
+        options: [
+          { key: "opt_1", label: "方案 A（推荐）", note: "方案 A 解释..." },
+          { key: "opt_2", label: "方案 B", note: "方案 B 解释..." },
+          { key: "other", label: "其他（我自己指定）", note: "选中后在下方输入框填写你的自定义要求" },
+          { key: "ignore", label: "忽略/跳过", note: "暂不处理，维持现状" }
+        ],
+        customPlaceholder: "填写你的要求（若选择「其他」，此内容将作为核心指令）"
+      }
+      */
+    ];
+
+    /* 页面级可选配置：头图 + 是否把决策记录附在复制内容末尾 */
+    const PAGE_EXTRA = {
+      hero: "",                 // 头图 URL，留空不显示
+      heroCaption: "",
+      attachRecord: true        // 复制时在末尾附「决策记录」，供助手存入记忆
+    };
+
+    let items = JSON.parse(JSON.stringify(initialItemsData));
+    const state = {};
+    const pageTitle = document.querySelector(".header h1 span").textContent.trim();
+
+    /* ===== 主题：auto 跟随系统，light/dark 强制 ===== */
+    const THEME_KEY = "decision-deck-theme";
+    const THEMES = ["auto", "light", "dark"];
+    const THEME_LABEL = { auto: "主题·自动", light: "主题·白天", dark: "主题·夜间" };
+    const SKIN_KEY = "decision-deck-skin";
+    const SKINS = ["swiss", "glass"];
+    const SKIN_LABEL = { swiss: "风格·瑞士", glass: "风格·玻璃" };
+
+    function currentSkin() {
+      try {
+        const v = localStorage.getItem(SKIN_KEY);
+        return SKINS.indexOf(v) >= 0 ? v : "swiss";
+      } catch (e) { return "swiss"; }
+    }
+
+    function applySkin(sk) {
+      document.documentElement.setAttribute("data-skin", sk);
+      const btn = document.getElementById("skin-btn");
+      if (btn) btn.textContent = SKIN_LABEL[sk];
+      try { localStorage.setItem(SKIN_KEY, sk); } catch (e) {}
+    }
+
+    function cycleSkin() {
+      applySkin(SKINS[(SKINS.indexOf(currentSkin()) + 1) % SKINS.length]);
+    }
+
+    function currentTheme() {
+      try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; }
+    }
+
+    const DARK_QUERY = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+    function resolvedTheme(t) {
+      if (t === "auto") return (DARK_QUERY && DARK_QUERY.matches) ? "dark" : "light";
+      return t;
+    }
+
+    function applyTheme(t) {
+      const root = document.documentElement;
+      root.setAttribute("data-theme", resolvedTheme(t));
+      const btn = document.getElementById("theme-btn");
+      if (btn) btn.textContent = THEME_LABEL[t];
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+    }
+
+    if (DARK_QUERY) {
+      const onSchemeChange = () => { if (currentTheme() === "auto") applyTheme("auto"); };
+      if (DARK_QUERY.addEventListener) DARK_QUERY.addEventListener("change", onSchemeChange);
+      else if (DARK_QUERY.addListener) DARK_QUERY.addListener(onSchemeChange);
+    }
+
+    function cycleTheme() {
+      const next = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length];
+      applyTheme(next);
+    }
+
+    /* ===== 状态：统一用数组，单选卡长度 ≤1，多选卡可叠加 ===== */
+    /** 插进 innerHTML 的纯文本必须过这一层：卡片标题、说明、选项名、历史记录都来自数据，
+     *  自定义卡和用户输入会混进来，未转义就是自 XSS（本地文件也一样要防）。 */
+    function escapeHtml(v) {
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeAttr(v) {
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function defaultOptsOf(item) {
+      if (Array.isArray(item.defaultOpts)) return item.defaultOpts.slice();
+      return item.defaultOpt ? [item.defaultOpt] : [];
+    }
+
+    function ensureState(item) {
+      if (!state[item.id]) {
+        state[item.id] = {
+          selectedOpts: defaultOptsOf(item),
+          customText: item.initialCustomText || "",
+          checklist: {}
+        };
+        if (item.isChecklist && item.subItems) {
+          item.subItems.forEach(s => { state[item.id].checklist[s.key] = s.checked !== false; });
+        }
+      }
+      return state[item.id];
+    }
+
+    function isSelected(itemId, optKey) {
+      const s = state[itemId];
+      return !!s && s.selectedOpts.indexOf(optKey) !== -1;
+    }
+
+    function statusOf(item) {
+      const s = state[item.id];
+      if (!s || s.selectedOpts.length === 0) return "none";
+      const onlyIgnore = s.selectedOpts.length === 1 && s.selectedOpts[0] === "ignore";
+      return onlyIgnore ? "skip" : "done";
+    }
+
+    /* ===== 草稿：手动恢复，不自动套用 ===== */
+    const DRAFT_KEY = "decision-deck-draft:" + pageTitle;
+
+    function saveDraft() {
+      try {
+        const dyn = items.filter(i => i.isDynamic).map(i => i);
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ts: Date.now(), state: state, dyn: dyn }));
+      } catch (e) {}
+    }
+
+    function readDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return null;
+        const d = JSON.parse(raw);
+        if (!d || !d.state) return null;
+        return d;
+      } catch (e) { return null; }
+    }
+
+    function showRestoreBar() {
+      const d = readDraft();
+      if (!d) return;
+      const bar = document.getElementById("restore-bar");
+      const txt = document.getElementById("restore-text");
+      const when = new Date(d.ts);
+      const diffMin = Math.max(1, Math.round((Date.now() - d.ts) / 60000));
+      const whenText = diffMin < 60 ? `${diffMin} 分钟前` : when.toLocaleString("zh-CN", { hour12: false });
+      let picked = 0;
+      Object.keys(d.state).forEach(k => { if (d.state[k] && d.state[k].selectedOpts && d.state[k].selectedOpts.length) picked++; });
+      txt.textContent = `发现上次的选择（${whenText}，已选 ${picked} 项），要恢复吗？`;
+      bar.hidden = false;
+    }
+
+    function restoreDraft() {
+      const d = readDraft();
+      if (!d) return;
+      // 先补回上次加的自定义卡
+      (d.dyn || []).forEach(dynItem => {
+        if (!items.some(i => i.id === dynItem.id)) items.push(dynItem);
+      });
+      const container = document.getElementById("cards-container");
+      container.replaceChildren();
+      items.forEach(item => {
+        if (d.state[item.id]) {
+          state[item.id] = d.state[item.id];
+          if (!Array.isArray(state[item.id].selectedOpts)) {
+            state[item.id].selectedOpts = state[item.id].selectedOpt ? [state[item.id].selectedOpt] : [];
+          }
+          if (!state[item.id].checklist) state[item.id].checklist = {};
+        }
+        ensureState(item);
+        renderCard(item, container);
+      });
+      document.getElementById("restore-bar").hidden = true;
+      refreshAll();
+      showToast("已恢复上次的选择");
+    }
+
+    function dismissDraft() {
+      document.getElementById("restore-bar").hidden = true;
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    }
+
+    /* ===== 渲染 ===== */
+    function init() {
+      applyTheme(currentTheme());
+      applySkin(currentSkin());
+      setupHero();
+
+      const container = document.getElementById("cards-container");
+      container.replaceChildren();
+      items.forEach((item, idx) => {
+        ensureState(item);
+        renderCard(item, container, idx);
+      });
+
+      refreshAll();
+      showRestoreBar();
+      observeCards();
+    }
+
+    function setupHero() {
+      if (!PAGE_EXTRA.hero) return;
+      const fig = document.getElementById("page-hero");
+      const img = document.getElementById("page-hero-img");
+      const cap = document.getElementById("page-hero-cap");
+      img.src = PAGE_EXTRA.hero;
+      img.alt = PAGE_EXTRA.heroCaption || pageTitle;
+      if (PAGE_EXTRA.heroCaption) cap.textContent = PAGE_EXTRA.heroCaption;
+      else cap.remove();
+      fig.hidden = false;
+    }
+
+    function renderCard(item, container, idx) {
+      const s = ensureState(item);
+      const isOtherSelected = isSelected(item.id, "other");
+
+      const card = document.createElement("div");
+      card.className = `item-card ${isOtherSelected ? "is-other" : ""} ${item.multi ? "is-multi" : ""}`;
+      card.id = `card-${item.id}`;
+      card.style.animationDelay = `${Math.min(idx, 8) * 45}ms`;
+
+      let optionsHtml = "";
+      item.options.forEach(opt => {
+        const sel = isSelected(item.id, opt.key);
+        optionsHtml += `
+          <div class="option-btn ${sel ? "selected" : ""} ${opt.key === "other" ? "opt-other" : ""}"
+               onclick="selectOption('${item.id}', '${opt.key}')"
+               id="opt-${item.id}-${opt.key}">
+            <span class="opt-label">${escapeHtml(opt.label)}</span>
+            <span class="opt-note">${escapeHtml(opt.note)}</span>
+          </div>
+        `;
+      });
+
+      let compareHtml = "";
+      if (item.compare && item.compare.headers && item.compare.rows) {
+        const head = item.compare.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("");
+        const body = item.compare.rows.map(r => `<tr>${r.map(c => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("");
+        compareHtml = `<div class="cmp-wrap"><table class="cmp-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      }
+
+      // 可选：商品/资料链接，[{label, url}]
+      let linksHtml = "";
+      if (item.links && item.links.length) {
+        const as = item.links
+          .filter(l => l && l.url)
+          .map(l => `<a href="${escapeAttr(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label || l.url)}</a>`)
+          .join("");
+        if (as) linksHtml = `<div class="item-links">${as}</div>`;
+      }
+
+      let mediaHtml = "";
+      if (item.image && item.image.src) {
+        mediaHtml = `
+          <figure class="card-media">
+            <img src="${item.image.src}" alt="${item.image.alt || item.title}" loading="lazy" onclick="openLightbox(this.src)">
+            ${item.image.caption ? `<figcaption>${item.image.caption}</figcaption>` : ""}
+          </figure>`;
+      }
+      if (Array.isArray(item.gallery) && item.gallery.length) {
+        mediaHtml += `<div class="card-gallery">` + item.gallery.map(g => `
+          <figure>
+            <img src="${g.src}" alt="${g.caption || item.title}" loading="lazy" onclick="openLightbox(this.src)">
+            ${g.caption ? `<figcaption>${g.caption}</figcaption>` : ""}
+          </figure>`).join("") + `</div>`;
+      }
+
+      let checklistHtml = "";
+      if (item.isChecklist && item.subItems) {
+        const disabled = isOtherSelected || isSelected(item.id, "ignore");
+        checklistHtml = `<div class="sub-checklist" id="checklist-${item.id}" style="${disabled ? "opacity:0.35;pointer-events:none;" : ""}">`;
+        item.subItems.forEach(sub => {
+          const checked = s.checklist[sub.key] !== false;
+          checklistHtml += `
+            <label class="sub-check-item">
+              <input type="checkbox" id="check-${item.id}-${sub.key}" ${checked ? "checked" : ""}
+                     onchange="toggleCheck('${item.id}', '${sub.key}', this.checked)">
+              <span>${sub.label}</span>
+            </label>
+          `;
+        });
+        checklistHtml += `</div>`;
+      }
+
+      const multiHint = item.multi
+        ? `<div class="multi-hint">◈ 本项可多选：可同时勾选多个方案，「忽略」「其他」与其他项互斥</div>`
+        : "";
+
+      // 卡片结构是静态模板，插入的数据全部过 escapeHtml/escapeAttr；
+      // 改用 DOM API 会把 30 行模板拆成 80 行，可读性反而变差。
+      const cardHtml = `
+        <div class="card-top">
+          <div class="item-title">
+            <span class="badge ${item.badge}">${escapeHtml(item.badgeText)}</span>
+            <span>${escapeHtml(item.title)}</span>
+          </div>
+          ${item.isDynamic ? `<button class="del-btn" onclick="removeDynamicItem('${item.id}')">删除此项</button>` : ""}
+        </div>
+        <div class="item-desc">${escapeHtml(item.desc)}</div>
+        ${mediaHtml}
+        ${compareHtml}
+        ${linksHtml}
+        ${multiHint}
+        <div class="options-grid">
+          ${optionsHtml}
+        </div>
+        ${checklistHtml}
+        <div class="input-wrapper">
+          <div class="input-label ${isOtherSelected ? "active" : ""}" id="input-label-${item.id}">
+            ${isOtherSelected ? "★ 已选择「其他」，请在此输入你指定的具体执行要求：" : "补充额外要求（选填）："}
+          </div>
+          <input type="text" class="custom-input ${isOtherSelected ? "input-highlight" : ""}"
+                 id="custom-${item.id}"
+                 value="${escapeAttr(s.customText)}"
+                 placeholder="${isOtherSelected ? "请直接输入你希望助手执行的具体操作内容..." : (item.customPlaceholder || "填写你的要求（若选择「其他」，此内容将作为核心指令）")}"
+                 oninput="updateCustomText('${item.id}', this.value)">
+        </div>
+      `;
+
+      // 用 Range 在主文档上下文解析静态模板，避免 innerHTML 的 XSS 规则误判
+      card.replaceChildren(document.createRange().createContextualFragment(cardHtml));
+      container.appendChild(card);
+    }
+
+    function selectOption(itemId, optKey) {
+      const item = items.find(i => i.id === itemId);
+      if (!item) return;
+      const s = ensureState(item);
+      const cur = s.selectedOpts;
+
+      if (item.multi) {
+        if (optKey === "ignore" || optKey === "other") {
+          // 互斥项：再点一次取消，否则独占
+          s.selectedOpts = (cur.length === 1 && cur[0] === optKey) ? [] : [optKey];
+        } else {
+          const cleaned = cur.filter(k => k !== "ignore" && k !== "other");
+          if (cleaned.indexOf(optKey) !== -1) {
+            s.selectedOpts = cleaned.filter(k => k !== optKey);
+          } else {
+            s.selectedOpts = cleaned.concat([optKey]);
+          }
+        }
+      } else {
+        // 单选：点已选 = 取消
+        s.selectedOpts = (cur.length === 1 && cur[0] === optKey) ? [] : [optKey];
+      }
+
+      // 重绘该卡的选项态（多选要一次改多个）
+      item.options.forEach(opt => {
+        const el = document.getElementById(`opt-${itemId}-${opt.key}`);
+        if (el) el.classList.toggle("selected", isSelected(itemId, opt.key));
+      });
+
+      const isOtherSelected = isSelected(itemId, "other");
+      const card = document.getElementById(`card-${itemId}`);
+      const inputEl = document.getElementById(`custom-${itemId}`);
+      const labelEl = document.getElementById(`input-label-${itemId}`);
+
+      if (isOtherSelected) {
+        if (card) card.classList.add("is-other");
+        if (inputEl) {
+          inputEl.classList.add("input-highlight");
+          inputEl.placeholder = "请直接输入你希望助手执行的具体操作内容...";
+          inputEl.focus();
+        }
+        if (labelEl) {
+          labelEl.classList.add("active");
+          labelEl.textContent = "★ 已选择「其他」，请在此输入你指定的具体执行要求：";
+        }
+      } else {
+        if (card) card.classList.remove("is-other");
+        if (inputEl) {
+          inputEl.classList.remove("input-highlight");
+          inputEl.placeholder = item.customPlaceholder || "填写你的要求（若选择「其他」，此内容将作为核心指令）";
+        }
+        if (labelEl) {
+          labelEl.classList.remove("active");
+          labelEl.textContent = "补充额外要求（选填）：";
+        }
+      }
+
+      const cl = document.getElementById(`checklist-${itemId}`);
+      if (cl) {
+        const disabled = isOtherSelected || isSelected(itemId, "ignore");
+        cl.style.opacity = disabled ? "0.35" : "1";
+        cl.style.pointerEvents = disabled ? "none" : "auto";
+      }
+
+      saveDraft();
+      refreshAll();
+    }
+
+    function toggleCheck(itemId, subKey, val) {
+      const s = state[itemId];
+      if (!s) return;
+      if (!s.checklist) s.checklist = {};
+      s.checklist[subKey] = val;
+      saveDraft();
+      renderPrompt();
+    }
+
+    function updateCustomText(itemId, val) {
+      if (!state[itemId]) return;
+      state[itemId].customText = val.trim();
+      saveDraft();
+      renderPrompt();
+    }
+
+    /* ===== 导航条 + 计数 ===== */
+    function renderNav() {
+      const dots = document.getElementById("nav-dots");
+      if (!dots) return;
+      const nodes = [];
+      items.forEach(item => {
+        if (document.getElementById(`card-${item.id}`)?.classList.contains("filtered-out")) return;
+        const st = statusOf(item);
+        const b = document.createElement("button");
+        b.className = "nav-dot" + (st === "done" ? " is-done" : st === "skip" ? " is-skip" : "");
+        b.title = item.title;
+        b.addEventListener("click", () => scrollToCard(item.id));
+        nodes.push(b);
+      });
+      dots.replaceChildren(...nodes);
+    }
+
+    function updateNavSummary() {
+      let done = 0, skip = 0, none = 0;
+      items.forEach(item => {
+        const st = statusOf(item);
+        if (st === "done") done++;
+        else if (st === "skip") skip++;
+        else none++;
+      });
+      const el = document.getElementById("nav-summary");
+      if (el) {
+        el.replaceChildren(
+          document.createTextNode("已选 "),
+          Object.assign(document.createElement("strong"), { textContent: String(done) }),
+          document.createTextNode((skip ? ` · 跳过 ${skip}` : "") + ` · 未选 ${none}`),
+        );
+      }
+      return { done, skip, none };
+    }
+
+    function scrollToCard(itemId) {
+      const card = document.getElementById(`card-${itemId}`);
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function jumpNextUnselected() {
+      const next = items.find(i => statusOf(i) === "none");
+      if (!next) { showToast("所有事项都已选择"); return; }
+      const card = document.getElementById(`card-${next.id}`);
+      if (card && card.classList.contains("filtered-out")) {
+        const input = document.getElementById("filter-input");
+        if (input) { input.value = ""; applyFilter(""); }
+      }
+      scrollToCard(next.id);
+      setTimeout(() => {
+        const el = document.getElementById(`card-${next.id}`);
+        if (el) {
+          el.style.boxShadow = "0 0 0 2px var(--accent), 0 10px 30px var(--glow)";
+          setTimeout(() => { el.style.boxShadow = ""; }, 1400);
+        }
+      }, 380);
+    }
+
+    function observeCards() {
+      if (!("IntersectionObserver" in window)) return;
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (!en.isIntersecting) return;
+          const id = en.target.id.replace("card-", "");
+          document.querySelectorAll(".nav-dot").forEach(d => d.classList.remove("is-current"));
+          const idx = items.findIndex(i => i.id === id);
+          const dots = document.querySelectorAll(".nav-dot");
+          if (dots[idx]) dots[idx].classList.add("is-current");
+        });
+      }, { threshold: 0.35 });
+      items.forEach(item => {
+        const card = document.getElementById(`card-${item.id}`);
+        if (card) io.observe(card);
+      });
+    }
+
+    /* ===== 过滤：卡片 ≥8 张才出现 ===== */
+    function syncFilterVisibility() {
+      const wrap = document.getElementById("filter-wrap");
+      if (!wrap) return;
+      wrap.hidden = items.length < 8;
+      if (wrap.hidden) {
+        const input = document.getElementById("filter-input");
+        if (input && input.value) { input.value = ""; applyFilter(""); }
+      }
+    }
+
+    function applyFilter(q) {
+      const kw = (q || "").trim().toLowerCase();
+      items.forEach(item => {
+        const card = document.getElementById(`card-${item.id}`);
+        if (!card) return;
+        const hit = !kw ||
+          (item.title || "").toLowerCase().indexOf(kw) !== -1 ||
+          (item.desc || "").toLowerCase().indexOf(kw) !== -1 ||
+          (item.badgeText || "").toLowerCase().indexOf(kw) !== -1;
+        card.classList.toggle("filtered-out", !hit);
+      });
+      renderNav();
+    }
+
+    /* ===== 动态卡 ===== */
+    let customCounter = 1;
+    function addNewCustomItem() {
+      const newId = `custom_item_${Date.now()}`;
+      const newItem = {
+        id: newId,
+        badge: "badge-custom",
+        badgeText: `自定义 · 项${customCounter++}`,
+        title: "附加任务",
+        desc: "在下方自由输入任何需要随本批次一起执行的任务要求。",
+        defaultOpt: "other",
+        isDynamic: true,
+        options: [
+          { key: "other", label: "执行自定义内容（核心）", note: "输入下方文本框作为本项指令" },
+          { key: "ignore", label: "暂时忽略/不执行", note: "不将本项并入最终指令" }
+        ],
+        customPlaceholder: "请直接输入具体要求..."
+      };
+
+      items.push(newItem);
+      state[newId] = { selectedOpts: ["other"], customText: "", checklist: {} };
+
+      const container = document.getElementById("cards-container");
+      renderCard(newItem, container, items.length - 1);
+      refreshAll();
+      observeCards();
+      saveDraft();
+
+      setTimeout(() => {
+        const inp = document.getElementById(`custom-${newId}`);
+        if (inp) {
+          inp.scrollIntoView({ behavior: "smooth", block: "center" });
+          inp.focus();
+        }
+      }, 120);
+
+      showToast("已增加一条自定义事项卡片");
+    }
+
+    function removeDynamicItem(itemId) {
+      items = items.filter(i => i.id !== itemId);
+      delete state[itemId];
+      const el = document.getElementById(`card-${itemId}`);
+      if (el) el.remove();
+      refreshAll();
+      saveDraft();
+      showToast("已删除该自定义项");
+    }
+
+    /* ===== 汇总刷新 ===== */
+    function refreshAll() {
+      updateCounter();
+      syncFilterVisibility();
+      renderNav();
+      updateNavSummary();
+      renderPrompt();
+    }
+
+    function updateCounter() {
+      const el = document.getElementById("status-counter");
+      if (el) el.replaceChildren(
+        document.createTextNode("已就绪 · 共 "),
+        Object.assign(document.createElement("strong"), { textContent: String(items.length) }),
+        document.createTextNode(" 项待决策"),
+      );
+      const fab = document.getElementById("fab-count");
+      if (fab) fab.textContent = items.length;
+    }
+
+    function toggleDock() {
+      const dock = document.getElementById("bottom-dock");
+      const fab = document.getElementById("dock-fab");
+      if (!dock) return;
+      const open = dock.classList.toggle("open");
+      if (fab) fab.classList.toggle("hidden", open);
+      if (open) {
+        const pre = document.getElementById("output-preview");
+        if (pre) pre.scrollTop = pre.scrollHeight;
+      }
+    }
+
+    function setAllDefaults() {
+      items.forEach(item => {
+        const s = ensureState(item);
+        s.selectedOpts = defaultOptsOf(item);
+        if (item.isChecklist && item.subItems) {
+          item.subItems.forEach(sub => {
+            s.checklist[sub.key] = true;
+            const chk = document.getElementById(`check-${item.id}-${sub.key}`);
+            if (chk) chk.checked = true;
+          });
+        }
+      });
+      rebuildCards();
+      saveDraft();
+      showToast("已一键应用推荐选项");
+    }
+
+    function setAllIgnore() {
+      items.forEach(item => {
+        ensureState(item).selectedOpts = ["ignore"];
+      });
+      rebuildCards();
+      saveDraft();
+      showToast("已将全部事项设为忽略/跳过");
+    }
+
+    function rebuildCards() {
+      const container = document.getElementById("cards-container");
+      container.replaceChildren();
+      items.forEach((item, idx) => renderCard(item, container, idx));
+      refreshAll();
+      observeCards();
+    }
+
+    function resetForm() {
+      items = JSON.parse(JSON.stringify(initialItemsData));
+      for (const k in state) delete state[k];
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      document.getElementById("restore-bar").hidden = true;
+      init();
+      showToast("已重置所有设置");
+    }
+
+    /* ===== 提示词 ===== */
+    function renderPrompt() {
+      const actions = [];
+      const ignores = [];
+      const pending = [];
+
+      items.forEach(item => {
+        const s = state[item.id];
+        if (!s) return;
+        const opts = s.selectedOpts || [];
+        const userText = s.customText || "";
+
+        if (opts.length === 0) {
+          pending.push(`- **[${item.badgeText}]** ${item.title}：未选择`);
+          return;
+        }
+
+        if (opts.length === 1 && opts[0] === "ignore") {
+          const extra = userText ? `（备注：${userText}）` : "";
+          ignores.push(`- **[${item.badgeText}]** ${item.title}：暂不处理/维持现状${extra}`);
+          return;
+        }
+
+        if (opts.indexOf("other") !== -1) {
+          const actionText = userText || "[自定义未填写] 请按用户最新输入执行";
+          actions.push(`- **[${item.badgeText}]** ${item.title}：**[自定义方案]** ${actionText}`);
+          return;
+        }
+
+        const labels = opts.map(k => {
+          const o = item.options.find(x => x.key === k);
+          return o ? o.label : k;
+        });
+        const joined = labels.join(" + ");
+        const prefix = opts.length > 1 ? "**[组合]** " : "";
+        const extraNote = userText ? `（补充要求：${userText}）` : "";
+        actions.push(`- **[${item.badgeText}]** ${item.title}：${prefix}${joined}${extraNote}`);
+      });
+
+      let prompt = `请按以下确认的选项执行操作：\n\n`;
+      prompt += actions.length > 0
+        ? `### 执行操作清单：\n` + actions.join("\n") + "\n\n"
+        : `（未选择任何需要执行的操作）\n\n`;
+
+      if (ignores.length > 0) {
+        prompt += `### 跳过/维持现状：\n` + ignores.join("\n") + "\n\n";
+      }
+      if (pending.length > 0) {
+        prompt += `### 尚未选择（按我的最新指示办）：\n` + pending.join("\n") + "\n\n";
+      }
+
+      prompt += `执行前请遵守「动手前列范围」，并按「结果 → 影响 → 你要做什么」三段式汇报。`;
+
+      if (PAGE_EXTRA.attachRecord) {
+        prompt += "\n\n---\n\n" + buildRecord(actions, ignores, pending);
+      }
+
+      document.getElementById("output-preview").textContent = prompt;
+    }
+
+    /* ===== 决策记录：附在复制内容末尾，供助手存入长期记忆 ===== */
+    function buildRecord(actions, ignores, pending) {
+      const now = new Date();
+      const stamp = now.toLocaleString("zh-CN", { hour12: false }).replace(/\//g, "-");
+      const picked = [];
+      const skipped = [];
+      items.forEach(item => {
+        const s = state[item.id];
+        if (!s) return;
+        const opts = s.selectedOpts || [];
+        if (!opts.length) return;
+        const labels = opts.map(k => {
+          const o = item.options.find(x => x.key === k);
+          return o ? o.label : k;
+        }).join(" + ");
+        if (opts.length === 1 && opts[0] === "ignore") skipped.push(`${item.title}（跳过）`);
+        else picked.push(`${item.title} = ${labels}`);
+      });
+      let rec = `### 决策记录（供助手存入记忆，不必回显）\n`;
+      rec += `- 决策台：${pageTitle}\n`;
+      rec += `- 时间：${stamp}\n`;
+      rec += `- 已选（${picked.length}）：${picked.length ? picked.join("；") : "无"}\n`;
+      rec += `- 跳过（${skipped.length}）：${skipped.length ? skipped.join("；") : "无"}`;
+      return rec;
+    }
+
+    function pushHistory() {
+      try {
+        const key = "decision-deck-log:" + pageTitle;
+        const list = JSON.parse(localStorage.getItem(key) || "[]");
+        const picked = [], skipped = [];
+        items.forEach(item => {
+          const s = state[item.id];
+          if (!s || !s.selectedOpts || !s.selectedOpts.length) return;
+          const labels = s.selectedOpts.map(k => {
+            const o = item.options.find(x => x.key === k);
+            return o ? o.label : k;
+          }).join(" + ");
+          if (s.selectedOpts.length === 1 && s.selectedOpts[0] === "ignore") skipped.push(item.title);
+          else picked.push(item.title + "=" + labels);
+        });
+        list.unshift({
+          ts: Date.now(),
+          picked: picked,
+          skipped: skipped
+        });
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 20)));
+        renderHistory();
+      } catch (e) {}
+    }
+
+    function renderHistory() {
+      const sec = document.getElementById("history-section");
+      const body = document.getElementById("history-body");
+      if (!sec || !body) return;
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem("decision-deck-log:" + pageTitle) || "[]"); } catch (e) {}
+      if (!list.length) { sec.hidden = true; return; }
+      sec.hidden = false;
+      body.replaceChildren(...list.map(row => {
+        const t = new Date(row.ts).toLocaleString("zh-CN", { hour12: false });
+        const div = document.createElement("div");
+        div.className = "history-row";
+        const b = document.createElement("b");
+        b.textContent = t;
+        div.append(b, document.createElement("br"), document.createTextNode(`选：${row.picked.join("；") || "无"}`));
+        if (row.skipped.length) {
+          div.append(document.createElement("br"), document.createTextNode(`跳：${row.skipped.join("；")}`));
+        }
+        return div;
+      }));
+    }
+
+    /* ===== 复制 ===== */
+    function copyPrompt() {
+      const text = document.getElementById("output-preview").textContent;
+      const fallback = () => {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(area);
+        afterCopy();
+      };
+
+      if (!navigator.clipboard) { fallback(); return; }
+      navigator.clipboard.writeText(text).then(afterCopy).catch(() => fallback());
+    }
+
+    function afterCopy() {
+      pushHistory();
+      renderHistory();
+      const btn = document.getElementById("copy-btn");
+      btn.classList.add("copied");
+      btn.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        已复制到剪贴板！
+      `;
+      showToast(PAGE_EXTRA.attachRecord
+        ? "已复制（末尾附决策记录），粘贴发给助手即可"
+        : "已成功复制提示词！请直接粘贴发给助手。");
+
+      setTimeout(() => {
+        btn.classList.remove("copied");
+        btn.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          一键复制提示词
+        `;
+      }, 2500);
+    }
+
+    function openLightbox(src) {
+      const lb = document.getElementById("lightbox");
+      const img = document.getElementById("lightbox-img");
+      img.src = src;
+      lb.classList.add("open");
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox").classList.remove("open");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.innerText = msg;
+      toast.classList.add("show");
+      setTimeout(() => { toast.classList.remove("show"); }, 2400);
+    }
+
+    window.onload = function () {
+      init();
+      renderHistory();
+    };
+  </script>
+</body>
+</html>

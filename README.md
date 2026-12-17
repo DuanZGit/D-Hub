@@ -53,6 +53,7 @@ Each extension is its own npm package:
 | `@duanz/pi-d-usage` | pi-web top-bar usage panel (AGY quotas / Pi sessions / Magpie channels) |
 | `@duanz/pi-auto-name` | Automatic session naming |
 | `@duanz/pi-d-split` | Split a session at a cut point |
+| `@duanz/pi-d-deck` | Render decisions as an interactive HTML decision deck |
 | `@duanz/pi-d-live` | Stream thinking and tool calls into a floating layer |
 | `@duanz/pi-pi-cmd-guard` | Block destructive commands |
 | `@duanz/pi-pi-web-patch-keeper` | Replay local patches after a pi-web upgrade |
@@ -126,6 +127,7 @@ Once installed there's a matching agent tool — no terminal switch needed.
 |---|---|
 | [ask-me](skills/ask-me/) | Not sure which skill fits? Lists candidates for the current task |
 | [d-showme](skills/d-showme/) | The explanation ladder plus one-page sheet rendering and document reading pages |
+| [d-deck](skills/d-deck/) | Interactive decision deck HTML from a shorthand draft or the `d_deck` tool |
 | [code-archaeology](skills/code-archaeology/) | Dig through Git history before writing code; separate intentional design, legacy cruft and dead problems |
 | [ponytail](skills/ponytail/) | The laziest thing that still works; with `-audit`/`-debt`/`-gain`/`-help`/`-review` |
 | [DK](skills/DK/) | Everyday decisions: cooking, nutrition, home appliances and gadgets |

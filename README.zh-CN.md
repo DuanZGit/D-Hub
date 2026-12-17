@@ -53,6 +53,7 @@ pi install npm:@duanz/pi-d-restart    # 安全重启 pi-web
 | `@duanz/pi-d-usage` | pi-web 顶栏用量面板（AGY 配额 / Pi 会话 / Magpie 渠道） |
 | `@duanz/pi-auto-name` | 会话自动命名 |
 | `@duanz/pi-d-split` | 会话按切点拆分 |
+| `@duanz/pi-d-deck` | 把待拍板的选择生成交互式决策台 HTML |
 | `@duanz/pi-d-live` | 思考与工具调用实时推到界面浮层 |
 | `@duanz/pi-pi-cmd-guard` | 拦住危险命令 |
 | `@duanz/pi-pi-web-patch-keeper` | 升级后重打本地补丁 |
@@ -126,6 +127,7 @@ d-restart --dry-run        # 只看会动哪些会话
 |---|---|
 | [ask-me](skills/ask-me/) | 不确定用哪个技能时，让它按当前任务列清单 |
 | [d-showme](skills/d-showme/) | 解释的形态阶梯 + 一页纸排版 + 文档阅读页 |
+| [d-deck](skills/d-deck/) | 交互式决策台 HTML（简写稿或 `d_deck` 工具） |
 | [code-archaeology](skills/code-archaeology/) | 写码前挖 Git 历史，分清「有意设计 / 历史遗留 / 已失效问题」 |
 | [ponytail](skills/ponytail/) | 最懒但能跑通的方案；附 `-audit`/`-debt`/`-gain`/`-help`/`-review` |
 | [DK](skills/DK/) | 做菜、营养、家电数码的日常决策 |
