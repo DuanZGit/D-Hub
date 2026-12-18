@@ -1,6 +1,6 @@
 {
   "name": "@duanz/magpie-d-effort",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Magpie System One classifier provider plugin for the D-Effort reasoning router",
   "type": "module",
   "main": "index.js",

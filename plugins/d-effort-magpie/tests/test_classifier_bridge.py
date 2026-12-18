@@ -1,8 +1,8 @@
 """classifier-bridge.py 的性质测试：每条对应一个历史 bug 或隐含不变式。
 只用标准库（随机生成输入），不打网络：上游用假函数替换。
-跑法：python3 -m unittest /home/duanz/bin/tests/test_classifier_bridge.py
+跑法：python3 tests/test_classifier_bridge.py
 """
-import importlib.util, json, os, random, string, tempfile, time, unittest
+import importlib.util, json, os, random, string, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("CLASSIFIER_BRIDGE_STATE_DIR", tempfile.mkdtemp())
@@ -20,14 +20,14 @@ def rtext(n=40):
 
 
 def fake(score, risky=False, inherit=None, calls=None):
-    def fn(bare, ctx, prev):
+    def fn(bare, ctx, prev, deadline=None):
         if calls is not None:
             calls.append((bare, ctx, prev))
         return {"effort": score, "risky": risky, "inherit": inherit}
     return [("fake", fn)]
 
 
-def boom(bare, ctx, prev):
+def boom(bare, ctx, prev, deadline=None):
     raise TimeoutError("upstream hang")
 
 
@@ -95,6 +95,13 @@ class Cleaning(unittest.TestCase):
         t = "Current runtime context\nCurrent working directory: /a\n帮我重构调度器"
         self.assertEqual(cb.clean(t), "帮我重构调度器")
 
+    def test_empty_after_cleaning_skips_upstream(self):
+        calls = []
+        idx, why = cb.decide({"message": "Current working directory: /a", "previous_message_reasoning": "high"},
+                             upstreams=fake(3, calls=calls))
+        self.assertEqual(idx, 2)
+        self.assertEqual(calls, [])
+
     def test_continuation_only_whitelist_words(self):
         # 不变式：续接判定只认白名单拼接；任何夹带其它字符的句子都不是续接
         words = list(cb.CONTINUE_WORDS)
@@ -120,6 +127,11 @@ class Decide(unittest.TestCase):
             self.assertIn(idx, range(4))
             self.assertIsInstance(body["answers"], dict)
 
+    def test_answer_handles_non_json_types(self):
+        body, idx, why = cb.answer(1, upstreams=[("x", boom)])
+        self.assertEqual(body, {"answers": {}})
+        self.assertIn(idx, range(4))
+
     def test_degraded_sticks_to_prev_not_low(self):
         # 历史 bug：上游全挂时静默判 low
         for prev in cb.LEVEL_NAMES:
@@ -129,12 +141,29 @@ class Decide(unittest.TestCase):
             self.assertEqual(idx, cb.level_of(prev))
             self.assertIn("DEGRADED", why)
 
+    def test_degraded_risky_request_keeps_risk_floor(self):
+        raw = json.dumps({"state": {"message": "删除线上生产数据库"}}).encode()
+        _, idx, why = cb.answer(raw, upstreams=[("x", boom)])
+        self.assertEqual(idx, cb.RISKY_FLOOR)
+        self.assertIn("DEGRADED", why)
+
+    def test_degraded_cold_start_is_medium(self):
+        _, idx, why = cb.answer(b'{"state":{"message":"x"}}', upstreams=[("x", boom)])
+        self.assertEqual(idx, 1)
+        self.assertIn("DEGRADED", why)
+
     def test_continuation_never_downgrades(self):
         for _ in range(N):
             prev = R.randrange(4)
             st = {"message": R.choice(sorted(cb.CONTINUE_WORDS)), "previous_message_reasoning": cb.LEVEL_NAMES[prev]}
             idx, _ = cb.decide(st, upstreams=[("x", boom)])  # 快路径不该碰上游
             self.assertEqual(idx, prev)
+
+    def test_continuation_risk_floor_uses_previous_context(self):
+        idx, why = cb.decide({"message": "确认", "previous_message_reasoning": "low",
+                              "previous_user_message": "删除线上生产数据库"}, upstreams=[("x", boom)])
+        self.assertEqual(idx, cb.RISKY_FLOOR)
+        self.assertIn("shortcut", why)
 
     def test_inherit_takes_max(self):
         for _ in range(N):
@@ -148,6 +177,11 @@ class Decide(unittest.TestCase):
         st = {"message": "顺便问下现在几点", "previous_message_reasoning": "max"}
         idx, _ = cb.decide(st, upstreams=fake(0.0, inherit=False))
         self.assertEqual(idx, 0)
+
+    def test_unknown_inherit_does_not_downgrade(self):
+        st = {"message": "接着修", "previous_message_reasoning": "max"}
+        idx, _ = cb.decide(st, upstreams=fake(0.0, inherit=None))
+        self.assertEqual(idx, 3)
 
     def test_risky_floor(self):
         for _ in range(N):
@@ -174,6 +208,21 @@ class Decide(unittest.TestCase):
         cb.decide(a, upstreams=fake(0, calls=calls))
         self.assertEqual(len(calls), 2)  # 同上下文命中缓存
 
+    def test_cache_key_uses_full_message_and_all_context(self):
+        calls = []
+        prefix = "x" * 400
+        cases = [
+            ({"message": prefix + "A", "opening_task": "简单任务"}, 0),
+            ({"message": prefix + "B", "opening_task": "跨服务并发故障"}, 3),
+            ({"message": "看看", "opening_task": "部署生产系统"}, 2),
+            ({"message": "看看", "opening_task": "你好"}, 0),
+        ]
+        for st, score in cases:
+            cb.decide(st, upstreams=fake(score, calls=calls))
+        self.assertEqual(len(calls), len(cases))
+        cb.decide(cases[0][0], upstreams=fake(3, calls=calls))
+        self.assertEqual(len(calls), len(cases))  # 完全相同输入仍复用缓存
+
     def test_context_sent_and_truncated(self):
         calls = []
         st = {"message": "接着修", "recent_tool_results": "x" * 5000 + "FAILED",
@@ -183,11 +232,20 @@ class Decide(unittest.TestCase):
         self.assertTrue(ctx["recent_tool_results"].endswith("FAILED"))  # 工具结果保留末尾
         self.assertTrue(all(len(v) <= cb.CTX_CHARS for v in ctx.values()))
 
+    def test_cache_disabled_when_max_is_zero(self):
+        old = cb.CACHE_MAX
+        cb.CACHE_MAX = 0
+        try:
+            cb.cache_put("k", 2, "why")
+            self.assertNotIn("k", cb._CACHE)
+        finally:
+            cb.CACHE_MAX = old
+
     def test_cooldown_skips_dead_upstream(self):
         # 历史 bug：死掉的上游每轮都先等满超时，整轮超过 magpie 的 15s
         hits = []
 
-        def slow_dead(b, c, p):
+        def slow_dead(b, c, p, deadline=None):
             hits.append(1)
             raise TimeoutError
 
@@ -198,8 +256,65 @@ class Decide(unittest.TestCase):
             self.assertEqual(idx, 2)
         self.assertEqual(len(hits), 1)
 
+    def test_malformed_upstream_falls_through(self):
+        good = fake(3)[0][1]
+        idx, why = cb.decide({"message": "设计服务架构"}, upstreams=[("bad", lambda *a: {}), ("good", good)])
+        self.assertEqual(idx, 3)
+        self.assertIn("good", why)
+
+    def test_queue_wait_is_bounded_by_deadline(self):
+        old = cb._SEM
+        cb._SEM = threading.Semaphore(0)
+        try:
+            start = time.monotonic()
+            with self.assertRaises(cb.DeadlineExceeded):
+                cb._post("http://invalid", {}, None, 1, time.monotonic() + 0.03)
+            self.assertLess(time.monotonic() - start, 0.2)
+        finally:
+            cb._SEM = old
+
+    def test_concurrency_is_bounded_by_semaphore(self):
+        old_sem, old_urlopen = cb._SEM, cb.urlopen
+        cb._SEM = threading.BoundedSemaphore(2)
+        lock, state = threading.Lock(), {"active": 0, "maximum": 0}
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self):
+                time.sleep(0.01)
+                with lock: state["active"] -= 1
+                return b"{}"
+        def fake_urlopen(*args, **kwargs):
+            with lock:
+                state["active"] += 1
+                state["maximum"] = max(state["maximum"], state["active"])
+            return Response()
+        cb.urlopen = fake_urlopen
+        errors = []
+        def call():
+            try: cb._post("http://local", {}, None, 1, time.monotonic() + 2)
+            except Exception as e: errors.append(e)
+        threads = [threading.Thread(target=call) for _ in range(8)]
+        try:
+            for thread in threads: thread.start()
+            for thread in threads: thread.join(2)
+            self.assertFalse(errors)
+            self.assertEqual(state["maximum"], 2)
+        finally:
+            cb.urlopen, cb._SEM = old_urlopen, old_sem
+
+    def test_decima_rejects_nan_probabilities(self):
+        old_post, old_url = cb._post, cb.DECIMA_URL
+        cb._post = lambda *a, **kw: {"probs": {label: float("nan") for label in cb.EFFORT_ZH}}
+        cb.DECIMA_URL = "http://local"
+        try:
+            with self.assertRaisesRegex(RuntimeError, "invalid probabilities"):
+                cb.ask_decima("message", {}, None)
+        finally:
+            cb._post, cb.DECIMA_URL = old_post, old_url
+
     def test_worst_case_deadline_under_magpie_timeout(self):
-        # 不变式：所有上游超时之和 < magpie 给判档的 15s
+        self.assertLess(cb.ASK_BUDGET, 15)
         self.assertLess(cb.SF_TIMEOUT + cb.OR_TIMEOUT + cb.DECIMA_TIMEOUT, 15)
 
     def test_label_echoes_magpie_criteria(self):

@@ -16,7 +16,7 @@
 上游按序降级：硅基流动 SemIf（~0.3s）→ OpenRouter pplx-decider（~1.5s）→ 手机本地 Decima（~3s，只看本句）。
 某个上游失败后熔断 COOLDOWN 秒直接跳过，避免每轮都先等它超时（magpie 整轮判档只给 15s）。
 """
-import json, math, os, re, threading, time
+import hashlib, json, math, os, re, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
@@ -28,7 +28,6 @@ CACHE_TTL = float(ENV("CLASSIFIER_BRIDGE_CACHE_TTL", "3600"))
 COOLDOWN = float(ENV("CLASSIFIER_BRIDGE_COOLDOWN", "60"))
 UP_BIAS = float(ENV("CLASSIFIER_BRIDGE_UP_BIAS", "0.15"))   # 0 = 四舍五入；0.15 = x.35 起进位
 CTX_CHARS = int(ENV("CLASSIFIER_BRIDGE_CTX_CHARS", "600"))  # 每段上下文最多送多少字
-SHORT = int(ENV("CLASSIFIER_BRIDGE_SHORT", "30"))           # 短句：结果依赖上下文
 
 SF_URL = "https://api.siliconflow.cn/v1/systemone"
 SF_MODEL = ENV("CLASSIFIER_BRIDGE_SF_MODEL", "SemIf")
@@ -41,6 +40,7 @@ OR_TIMEOUT = float(ENV("CLASSIFIER_BRIDGE_OR_TIMEOUT", "6"))
 DECIMA_URL = ENV("CLASSIFIER_BRIDGE_DECIMA_URL", "http://192.168.5.127:8082/decide")  # "0" 关闭
 DECIMA_TIMEOUT = float(ENV("CLASSIFIER_BRIDGE_DECIMA_TIMEOUT", "4"))
 DECIMA_MIN_CONF = float(ENV("CLASSIFIER_BRIDGE_DECIMA_MIN_CONF", "0.45"))
+ASK_BUDGET = 13.5  # leave room inside Magpie's 15s classifier deadline
 
 # 四档，索引即强弱；与 magpie 的 low / medium / high / max 一一对应
 LEVELS = ["Little to think about", "Some thought", "Careful thought", "Deep thought"]
@@ -240,6 +240,8 @@ def cache_get(key):
 
 
 def cache_put(key, idx, why):
+    if CACHE_MAX <= 0:
+        return
     with _LOCK:
         if len(_CACHE) >= CACHE_MAX:
             _CACHE.pop(min(_CACHE, key=lambda k: _CACHE[k][2]), None)
@@ -268,15 +270,30 @@ def _or_key():
     return None
 
 
-def _post(url, payload, key, timeout):
-    headers = {"Content-Type": "application/json"}
-    if key:
-        headers["Authorization"] = "Bearer " + key
-    with _SEM:
+class DeadlineExceeded(TimeoutError):
+    pass
+
+
+def _post(url, payload, key, timeout, deadline=None):
+    wait = timeout if deadline is None else min(timeout, deadline - time.monotonic())
+    if wait <= 0 or not _SEM.acquire(timeout=wait):
+        raise DeadlineExceeded("classifier deadline while waiting for upstream slot")
+    try:
+        wait = timeout if deadline is None else min(timeout, deadline - time.monotonic())
+        if wait <= 0:
+            raise DeadlineExceeded("classifier deadline before upstream request")
         STATS["upstream"] += 1
+        headers = {"Content-Type": "application/json"}
+        if key:
+            headers["Authorization"] = "Bearer " + key
         r = Request(url, data=json.dumps(payload).encode(), headers=headers)
-        with urlopen(r, timeout=timeout) as resp:
-            return json.loads(resp.read())
+        with urlopen(r, timeout=wait) as resp:
+            data = resp.read()
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError("classifier upstream response exceeded deadline")
+        return json.loads(data)
+    finally:
+        _SEM.release()
 
 
 def _questions(ask_inherit, criteria=EFFORT_ZH, instr=EFFORT_INSTR):
@@ -308,34 +325,36 @@ def _state(bare, ctx, prev):
     return st
 
 
-def ask_siliconflow(bare, ctx, prev):
+def ask_siliconflow(bare, ctx, prev, deadline=None):
     key = _sf_key()
     if not key:
         raise RuntimeError("siliconflow not configured")
     up = _post(SF_URL, {"model": SF_MODEL, "state": _state(bare, ctx, prev),
-                        "questions": _questions(prev is not None)}, key, SF_TIMEOUT)
+                        "questions": _questions(prev is not None)}, key, SF_TIMEOUT, deadline)
     return read_systemone(up)
 
 
-def ask_openrouter(bare, ctx, prev):
+def ask_openrouter(bare, ctx, prev, deadline=None):
     key = _or_key()
     if not key:
         raise RuntimeError("openrouter not configured")
     text = "\n".join("%s: %s" % kv for kv in _state(bare, ctx, prev).items())
     up = _post(OR_URL, {"model": OR_MODEL, "state": text,
                         "questions": _questions(prev is not None, EFFORT_EN, EFFORT_EN_INSTR)},
-               key, OR_TIMEOUT)
+               key, OR_TIMEOUT, deadline)
     return read_systemone(up)
 
 
-def ask_decima(bare, ctx, prev):
+def ask_decima(bare, ctx, prev, deadline=None):
     """手机本地 Decima：只看本句，置信度不足就当失败。"""
     if not DECIMA_URL or DECIMA_URL == "0":
         raise RuntimeError("decima disabled")
     up = _post(DECIMA_URL, {"text": bare, "question": "这句话需要多少推理？按难度从低到高选一档。",
-                            "choices": EFFORT_ZH, "lang": "zh", "kind": "choose"}, None, DECIMA_TIMEOUT)
+                            "choices": EFFORT_ZH, "lang": "zh", "kind": "choose"}, None, DECIMA_TIMEOUT, deadline)
     probs = up.get("probs") or {}
-    vals = [float(probs[c]) for c in EFFORT_ZH]  # 缺标签 KeyError 即失败
+    vals = [float(probs[c]) for c in EFFORT_ZH]
+    if any(not math.isfinite(x) or not 0 <= x <= 1 for x in vals):
+        raise RuntimeError("decima returned invalid probabilities")
     idx = max(range(len(vals)), key=vals.__getitem__)
     if vals[idx] < DECIMA_MIN_CONF:
         raise RuntimeError("decima low conf %.3f" % vals[idx])
@@ -347,15 +366,30 @@ UPSTREAMS = [("siliconflow", ask_siliconflow), ("openrouter", ask_openrouter), (
 
 def ask_all(bare, ctx, prev, upstreams=None):
     """按序问上游；失败的熔断 COOLDOWN 秒。返回 (答案, 上游名)，全挂抛异常。"""
+    deadline = time.monotonic() + ASK_BUDGET
     errs = []
     for name, fn in (UPSTREAMS if upstreams is None else upstreams):
+        if time.monotonic() >= deadline:
+            errs.append("classifier budget exhausted")
+            break
         if time.time() < _DOWN.get(name, 0):
             errs.append(name + ": cooldown")
             continue
         try:
-            v = fn(bare, ctx, prev)
+            v = fn(bare, ctx, prev, deadline)
+            if not isinstance(v, dict) or "effort" not in v:
+                raise ValueError("upstream returned malformed decision")
+            effort = float(v["effort"])
+            if not math.isfinite(effort):
+                raise ValueError("upstream returned non-finite effort")
+            risky, inherit = v.get("risky", False), v.get("inherit")
+            if not isinstance(risky, bool) or inherit not in (None, True, False):
+                raise ValueError("upstream returned invalid risk/inherit fields")
             _DOWN.pop(name, None)
-            return v, name
+            return {"effort": effort, "risky": risky, "inherit": inherit}, name
+        except DeadlineExceeded as e:
+            errs.append("%s: %s" % (name, e))
+            break
         except Exception as e:  # noqa: BLE001 — 任何失败都换下一家
             _DOWN[name] = time.time() + COOLDOWN
             errs.append("%s: %s: %s" % (name, type(e).__name__, str(e)[:120]))
@@ -363,7 +397,12 @@ def ask_all(bare, ctx, prev, upstreams=None):
     raise RuntimeError("all upstreams failed: " + "; ".join(errs))
 
 
-# ---- 判档主逻辑 ----
+def cache_key(bare, ctx, prev):
+    data = json.dumps([bare, prev, sorted(ctx.items())], ensure_ascii=False,
+                      separators=(",", ":")).encode()
+    return hashlib.sha256(data).hexdigest()
+
+
 def decide(st, upstreams=None):
     """返回 (档位索引, 理由)。st 是 magpie 的 state 字典。"""
     bare = clean(st.get("message") or st.get("text") or "")
@@ -374,15 +413,15 @@ def decide(st, upstreams=None):
         return (prev if prev is not None else 1), "empty"
     if prev is not None and is_continuation(norm):
         STATS["shortcut"] += 1
-        return prev, "shortcut(word=%s)" % norm
+        risk_context = " ".join([bare] + [clean(st.get(k) or "") for k in ("opening_task", "previous_user_message")])
+        idx = max(prev, RISKY_FLOOR) if _RISK_RE.search(risk_context) else prev
+        return idx, "shortcut(word=%s)" % norm
     if prev is not None and is_injected(bare):
         STATS["inject"] += 1
         return prev, "injected"
 
     ctx = context_of(st)
-    key = "%s|%s" % (bare[:400], prev)
-    if len(norm) <= SHORT:  # 短句的难度取决于上一轮在干什么
-        key += "|" + ctx.get("previous_user_message", "")[:200] + "|" + ctx.get("recent_tool_results", "")[-200:]
+    key = cache_key(bare, ctx, prev)
     hit = cache_get(key)
     if hit:
         STATS["cache"] += 1
@@ -391,14 +430,17 @@ def decide(st, upstreams=None):
         v, src = ask_all(bare, ctx, prev, upstreams)
         idx = to_idx(v["effort"])
         why = "%s(score=%.2f->%s" % (src, v["effort"], LEVEL_NAMES[idx])
-        if prev is not None and v.get("inherit") and idx < prev:
+        if prev is not None and v.get("inherit") is not False and idx < prev:
             idx, why = prev, why + ",inherit=" + LEVEL_NAMES[prev]
         if v.get("risky") and idx < RISKY_FLOOR:
             idx, why = RISKY_FLOOR, why + ",risky"
+        risk_text = bare
+        if prev is not None and v.get("inherit") is not False:
+            risk_text += " " + " ".join(ctx.get(k, "") for k in ("opening_task", "previous_user_message"))
+        if _RISK_RE.search(risk_text) and idx < RISKY_FLOOR:
+            idx, why = RISKY_FLOOR, why + ",riskkw"
         why += ")"
         cache_put(key, idx, why)
-    if _RISK_RE.search(bare) and idx < RISKY_FLOOR:
-        idx, why = RISKY_FLOOR, why + ",riskkw"
     return idx, why
 
 
@@ -407,7 +449,7 @@ def answer(raw, upstreams=None):
     global _LAST_IDX
     try:
         req = json.loads(raw or b"{}")
-    except ValueError:
+    except (TypeError, ValueError):
         req = {}
     req = req if isinstance(req, dict) else {}
     st = req.get("state")
@@ -420,6 +462,9 @@ def answer(raw, upstreams=None):
     except Exception as e:  # noqa: BLE001 — 永不失败：沿用上一轮，不静默判 low
         prev = level_of(st.get("previous_message_reasoning"))
         idx = prev if prev is not None else _LAST_IDX if _LAST_IDX is not None else 1
+        fallback_text = " ".join(clean(st.get(k) or "") for k in ("message", "text"))
+        if _RISK_RE.search(fallback_text):
+            idx = max(idx, RISKY_FLOOR)
         why = "DEGRADED(%s: %s, stick=%s)" % (type(e).__name__, str(e)[:200], LEVEL_NAMES[idx])
         degrade(type(e).__name__, e)
     answers = {}
