@@ -13,10 +13,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import process from "node:process";
+import { specFromParams, titleFromSpec } from "./lib/spec";
 
 declare const __dirname: string | undefined;
-
-const MACROS = ["试点", "分步", "延后", "问我", "对比"] as const;
 
 function findRenderer(): string {
 	const candidates: string[] = [];
@@ -57,147 +56,33 @@ function asText(v: unknown): string {
 	return typeof v === "string" ? v.trim() : "";
 }
 
-function oneLine(s: string): string {
-	return s.replace(/\r?\n/g, " ").trim();
+function isPiWebHost(): boolean {
+	return Boolean(process.env.PI_WEB_HOSTNAME || process.env.PI_WEB_ALLOWED_HOSTS);
 }
 
-function buildSpec(params: any): string {
-	const lines: string[] = [];
-	const title = asText(params.title);
-	if (!title) throw new Error("title 不能为空");
-	lines.push(`# ${oneLine(title)}`);
-	const subtitle = asText(params.subtitle);
-	if (subtitle) {
-		for (const ln of subtitle.split(/\r?\n/)) if (ln.trim()) lines.push(`> ${ln.trim()}`);
-	}
-	const hero = params.hero;
-	if (typeof hero === "string" && hero.trim()) {
-		lines.push(`hero: ${hero.trim()} | `);
-	} else if (hero && typeof hero === "object" && hero.src) {
-		lines.push(`hero: ${String(hero.src).trim()} | ${oneLine(asText(hero.caption))}`);
-	}
-	if (params.record === false) lines.push("record: off");
-
-	const counters: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
-	const cards = Array.isArray(params.cards) ? params.cards : [];
-	if (cards.length === 0) throw new Error("cards 不能为空，至少一张卡");
-
-	for (const card of cards) {
-		const rawTitle = oneLine(asText(card.title));
-		const titleBadge = /^([a-dA-D])\d+\b/.exec(rawTitle);
-		const badge = (asText(card.badge) || titleBadge?.[1] || "b").toLowerCase().slice(0, 1);
-		if (!(badge in counters)) {
-			throw new Error(`卡「${rawTitle}」的 badge 必须是 a/b/c/d 之一`);
-		}
-		// 模型有时把徽标编号写进标题（如 "a1 选方案"）；编号已由代码生成，标题里去掉重复前缀
-		const cardTitle = rawTitle.replace(/^[a-dA-D]\d+\s*[·.:：、-]?\s*/, "").trim() || rawTitle;
-		if (!cardTitle) throw new Error("每张卡都要有 title");
-		counters[badge] += 1;
-		lines.push("");
-		lines.push(`## ${badge}${counters[badge]} ${cardTitle}`);
-
-		if (card.multi === true) lines.push("multi");
-
-		const bg = asText(card.background);
-		if (bg) {
-			for (const ln of bg.split(/\r?\n/)) lines.push(ln);
-		}
-
-		const cmp = card.compare;
-		if (cmp && Array.isArray(cmp.headers) && cmp.headers.length > 0) {
-			lines.push(`cmp: | ${cmp.headers.map((h: any) => oneLine(String(h))).join(" | ")}`);
-			for (const row of Array.isArray(cmp.rows) ? cmp.rows : []) {
-				if (!Array.isArray(row) || row.length !== cmp.headers.length) {
-					throw new Error(`卡「${cardTitle}」的 compare 行长度与表头不一致`);
-				}
-				lines.push(`cmp: | ${row.map((c: any) => oneLine(String(c))).join(" | ")}`);
-			}
-		}
-
-		for (const sub of Array.isArray(card.subItems) ? card.subItems : []) {
-			const label = oneLine(asText(sub?.label ?? sub));
-			if (!label) continue;
-			const checked = sub?.defaultChecked !== false;
-			lines.push(`${checked ? "sub:" : "sub!:"} ${label}`);
-		}
-
-		const ph = asText(card.customPlaceholder);
-		if (ph) lines.push(`ph: ${oneLine(ph)}`);
-		if (card.hideOther === true) lines.push("-other");
-		if (card.hideIgnore === true) lines.push("-ignore");
-
-		const img = card.image;
-		if (typeof img === "string" && img.trim()) {
-			lines.push(`img: ${img.trim()} | `);
-		} else if (img && typeof img === "object" && img.src) {
-			lines.push(`img: ${String(img.src).trim()} | ${oneLine(asText(img.caption))}`);
-		}
-		for (const g of Array.isArray(card.gallery) ? card.gallery : []) {
-			if (!g?.src) continue;
-			lines.push(`gal: ${String(g.src).trim()} | ${oneLine(asText(g.caption))}`);
-		}
-		for (const l of Array.isArray(card.links) ? card.links : []) {
-			if (!l?.url) continue;
-			lines.push(`link: ${oneLine(asText(l.label) || String(l.url))} | ${String(l.url).trim()}`);
-		}
-
-		const macros = Array.isArray(card.macros) ? card.macros : [];
-		if (macros.length > 0) {
-			for (const m of macros) {
-				if (!MACROS.includes(String(m) as any)) {
-					throw new Error(`未知的推进方式「${m}」，可用：${MACROS.join(" / ")}`);
-				}
-			}
-			lines.push(macros.map((m: any) => `+${m}`).join(" "));
-		}
-
-		const options = Array.isArray(card.options) ? card.options : [];
-		if (options.length === 0) {
-			throw new Error(`卡「${cardTitle}」至少要有 1 个选项`);
-		}
-		let recommendedCount = 0;
-		for (const opt of options) {
-			const label = oneLine(asText(opt?.label ?? opt));
-			if (!label) throw new Error(`卡「${cardTitle}」有选项缺少 label`);
-			const detail = oneLine(asText(opt?.detail ?? opt?.note ?? opt?.description));
-			const recommended = opt?.recommended === true;
-			if (recommended) {
-				recommendedCount += 1;
-				if (recommendedCount > 1 && card.multi !== true) {
-					throw new Error(`卡「${cardTitle}」是单选卡，recommended 只能有一个（多选请设 multi: true）`);
-				}
-			}
-			const marker = recommended ? "*" : "-";
-			lines.push(detail ? `${marker} ${label} | ${detail}` : `${marker} ${label}`);
-		}
-		for (const raw of Array.isArray(card.rawLines) ? card.rawLines : []) {
-			const ln = String(raw).trim();
-			if (ln) lines.push(ln);
-		}
-	}
-	lines.push("");
-	return lines.join("\n");
-}
-
-function specFromParams(params: any): string {
-	const raw = asText(params.rawSpec);
-	if (!raw) return buildSpec(params);
-	// 整篇简写稿直通（deck.py 语法）：给模型留完全自由发挥的出口
-	const hasTitle = /^#\s+\S/m.test(raw);
-	if (!hasTitle) {
-		const title = asText(params.title);
-		if (!title) throw new Error("rawSpec 缺少 # 标题，也没传 title");
-		return `# ${oneLine(title)}\n${raw}`;
-	}
-	return raw;
-}
-
-function titleFromSpec(spec: string, fallback: string): string {
-	const m = /^#\s+(.+)$/m.exec(spec);
-	return m && m[1].trim() ? m[1].trim() : fallback;
+/** pi-web 卡片没加载出来时退回的极简面板：按 Enter 关闭，结果按「取消」处理。 */
+function fallbackDeckComponent(outPath: string, done: (v?: string) => void) {
+	return {
+		invalidate() {},
+		render(_width: number): string[] {
+			return [
+				"决策台卡片没有加载出来。",
+				`独立页面：${outPath}`,
+				"按 Enter 关闭（回复里仍会给决策台链接）。",
+			];
+		},
+		handleInput(data: string) {
+			if (data === "\r" || data === "\n" || data === "\x1b" || data === "q") done(undefined);
+		},
+	};
 }
 
 export default function dDeck(pi: ExtensionAPI) {
+	// pi-web：给 d_deck 挂一张对话内卡片（CLI 忽略这两条消息）
+	try {
+		(pi as any).events?.emit("pi-web/v1/tool-card", { tool: "d_deck", entry: "./web/deck-card.ts" });
+	} catch {}
+
 	pi.registerTool({
 		name: "d_deck",
 		label: "生成决策台",
@@ -212,6 +97,7 @@ export default function dDeck(pi: ExtensionAPI) {
 			"badge 含义：a 立即做 / b 需权衡 / c 需给信息 / d 你来办。",
 			"灵活用法：卡内可用 compare 表 / subItems / image / gallery / links / macros 搭配；结构化字段不够用时把整篇 deck.py 简写稿塞进 rawSpec，或在卡内用 rawLines 追加任意简写稿行。",
 			"出卡后回复只给决策台的 Markdown 链接（格式 `[打开决策台](/abs/path/to/deck.html)`），不要只写裸路径，等用户选择确认后再动手。",
+			"pi-web 里决策台会以对话内卡片出现，用户可在卡片上直接「填入输入框」或「直接发送」，不用再让用户复制粘贴。",
 		],
 		parameters: Type.Object({
 			title: Type.Optional(Type.String({ description: "页面标题（用 rawSpec 时可不填）" })),
@@ -341,18 +227,80 @@ export default function dDeck(pi: ExtensionAPI) {
 				0,
 			);
 			const mode = asText(params.rawSpec) ? "rawSpec" : "structured";
+			const baseDetails = { path: outPath, specPath, mode, cards: cards.length, options: optionCount };
+			const summaryLine = `决策台已生成：${outPath}\n（${mode === "rawSpec" ? "简写稿直通" : `${cards.length} 张卡，${optionCount} 个选项`}；简写稿 ${specPath}）`;
+			const linkLine = `回复时只给决策台的 Markdown 链接，如 [打开决策台](${outPath}) ，不要写裸路径或反引号包裹的路径；等用户选择确认后再动手。`;
+			const tail = stdout.trim() ? `\n${stdout.trim()}` : "";
+
+			// pi-web：把决策台搬进对话内卡片，用户在卡片上点按钮直接把提示词填进输入框或直接发送
+			const canCard =
+				isPiWebHost() &&
+				Boolean(ctx) &&
+				(ctx as any).hasUI &&
+				(ctx as any).mode === "tui" &&
+				typeof (ctx as any).ui?.custom === "function";
+			if (canCard) {
+				let choice: unknown;
+				try {
+					choice = await (ctx as any).ui.custom((_tui: any, _theme: any, _kb: any, done: (v?: string) => void) => {
+						try {
+							(pi as any).events?.emit("pi-web/v1/claim-ui", { toolCallId: _toolCallId });
+						} catch {}
+						return fallbackDeckComponent(outPath, done);
+					});
+				} catch {}
+
+				let picked: { action?: string; prompt?: string } | null = null;
+				if (typeof choice === "string" && choice) {
+					try {
+						picked = JSON.parse(choice);
+					} catch {
+						picked = { action: "send", prompt: choice };
+					}
+				}
+				if (picked && picked.action === "fill" && picked.prompt) {
+					const setText = (ctx as any).ui?.setEditorText;
+					if (typeof setText === "function") {
+						setText.call(ctx.ui, picked.prompt);
+						return {
+							content: [
+								{
+									type: "text",
+									text:
+										`${summaryLine}\n` +
+										"用户已在决策台卡片上点「填入输入框」：提示词已经填进对话框，用户会自己确认后发送。\n" +
+										"简短确认一句（例如「已填入对话框」），不要重复输出提示词全文，也不要再贴决策台链接。" +
+										tail,
+								},
+							],
+							details: { ...baseDetails, action: "fill", filled: true },
+						};
+					}
+					picked.action = "send";
+				}
+				if (picked && picked.action === "send" && picked.prompt) {
+					return {
+						content: [
+							{
+								type: "text",
+								text:
+									`${picked.prompt}\n\n` +
+									"（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问、也不用再给决策台链接。）",
+							},
+						],
+						details: { ...baseDetails, action: "send" },
+					};
+				}
+			}
+
 			return {
 				content: [
 					{
 						type: "text",
-						text:
-							`决策台已生成：${outPath}\n` +
-							`（${mode === "rawSpec" ? "简写稿直通" : `${cards.length} 张卡，${optionCount} 个选项`}；简写稿 ${specPath}）\n` +
-							`回复时只给决策台的 Markdown 链接，如 [打开决策台](${outPath}) ，不要写裸路径或反引号包裹的路径；等用户选择确认后再动手。` +
-							(stdout.trim() ? `\n${stdout.trim()}` : ""),
+						text: `${summaryLine}\n${linkLine}${tail}`,
 					},
 				],
-				details: { path: outPath, specPath, mode, cards: cards.length, options: optionCount },
+				details: baseDetails,
 			};
 		},
 	});

@@ -1,7 +1,7 @@
 {
   "name": "@duanz/pi-d-deck",
-  "version": "1.0.7",
-  "description": "Render choices that need the user's decision as an interactive HTML decision deck — cards, options, trade-offs, one-click copy",
+  "version": "1.0.8",
+  "description": "Render choices that need the user's decision as an interactive HTML decision deck — cards, options, trade-offs, one-click fill/send in pi-web chat",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -18,7 +18,10 @@
   },
   "files": [
     "index.ts",
+    "lib",
+    "web",
     "assets",
+    "build-card.mjs",
     "README.md",
     "README.zh-CN.md"
   ],
