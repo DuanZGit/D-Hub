@@ -876,7 +876,6 @@
     var cur = getCurrentSessionSummary();
     var piAgg = computePiAggregate();
     var magToday = snap && snap.magpie && snap.magpie.today ? snap.magpie.today : null;
-    var hasAlert = getSubsForView(snap, "paid").some(function (q) { return q.alert && !q.stale; });
 
     if (prefs.compact || isMobile) {
       var minPct = paidSubsMonthlyAvgPct(snap);
@@ -884,7 +883,6 @@
       var badgeCol = minPct != null ? toneByPct(minPct) : "var(--text)";
       return svgGaugeIcon() +
         '<span style="font-weight:600;color:' + badgeCol + '">' + esc(badgeTxt) + '</span>' +
-        (hasAlert ? '<span class="pwu-pill-dot" title="存在渠道额度预警"></span>' : '') +
         '<svg class="pwu-pill-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>';
     }
 
@@ -951,7 +949,6 @@
           '<span>' + fmtNum(magToday.requests) + '</span>' +
           '<span style="color:var(--text-dim)">·</span>' +
           '<span>' + fmtTokEn(magToday.total_tokens) + '</span>' +
-          (hasAlert ? '<span class="pwu-pill-dot" title="有渠道额度紧缺或临期"></span>' : '') +
         '</span>'
       );
     }
