@@ -160,6 +160,7 @@ D-Hub/
 │   ├── pi-cmd-guard/
 │   └── ...
 ├── plugins/             # 独立插件
+│   ├── d-effort-magpie/
 │   └── d-restart/
 ├── skills/              # SKILL.md 技能
 │   ├── ask-me/

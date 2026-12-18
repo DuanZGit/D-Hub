@@ -7,7 +7,7 @@
   "files": [
     "index.js",
     "classifier-bridge.py",
-    "tests",
+    "tests/*.py",
     "README.md",
     "README.zh-CN.md"
   ],

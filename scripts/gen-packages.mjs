@@ -34,7 +34,7 @@ const exts = {
   "d-live": ["Rewrites the model's thinking and tool calls into plain-language narration, streamed to a floating strip in pi-web", "extensions/d-live", "./index.ts"],
   "d-split": ["Split a drifted conversation into two sessions at a cut point — the original stays byte-for-byte intact", "extensions/d-split", "./index.ts", { typebox: true }],
   "d-deck": ["Render choices that need the user's decision as an interactive HTML decision deck — cards, options, trade-offs, one-click copy", "extensions/d-deck", "./index.ts", { typebox: true, files: ["index.ts", "assets", "README.md", "README.zh-CN.md"] }],
-  "d-effort": ["Model-aware automatic reasoning levels for pi, with Magpie ownership passthrough", "extensions/d-effort", "./index.ts", { noImage: true, noRustCore: true, peerDependencies: { "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*" } }],
+  "d-effort": ["Model-aware automatic reasoning levels for pi, with Magpie ownership passthrough", "extensions/d-effort", "./index.ts", { noImage: true, noRustCore: true, peerDependencies: { "@earendil-works/pi-ai": "^1.10.0", "@earendil-works/pi-coding-agent": "*" }, peerDependenciesMeta: { "@earendil-works/pi-coding-agent": { optional: true } } }],
   "d-usage": [
     "All-in-one usage pill and theme-adaptive popover for the pi-web top bar (AGY quotas · Pi sessions & 7-day totals · Magpie channels)",
     "extensions/d-usage",
@@ -81,7 +81,7 @@ for (const [name, [desc, dir, entry, extra]] of Object.entries(exts)) {
   pkg.dependencies = extra?.noRustCore ? undefined : { ...(pkg.dependencies ?? {}), "@duanz/pi-rust-core": `^${coreVersion}` };
   if (extra?.peerDependencies) {
     pkg.peerDependencies = extra.peerDependencies;
-    pkg.peerDependenciesMeta = Object.fromEntries(Object.keys(extra.peerDependencies).map((name) => [name, { optional: true }]));
+    pkg.peerDependenciesMeta = extra.peerDependenciesMeta ?? Object.fromEntries(Object.keys(extra.peerDependencies).map((name) => [name, { optional: true }]));
   }
   if (extra?.typebox) {
     pkg.peerDependencies = { "@earendil-works/pi-coding-agent": "*", typebox: "*" };
