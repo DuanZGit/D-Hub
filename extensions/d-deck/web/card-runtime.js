@@ -12,14 +12,25 @@ const DECK_SVG_SEND =
 	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>';
 
 const CARD_EXTRA_CSS = `
+/* 提交按钮不浮动，放在卡片内容末尾；全屏按钮单独固定在左下角 */
+.card-action-bar {
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  padding: 12px 16px 18px;
+}
+.card-action-bar .dock-fab {
+  position: static; right: auto; bottom: auto; margin: 0;
+}
 .dock-fab.send-fab {
-  bottom: 64px;
   background: var(--accent) !important;
   border-color: var(--accent) !important;
   color: #fff !important;
 }
 .dock-fab.done-fab { opacity: .55; pointer-events: none; }
-.dock-fab.fs-fab { bottom: 110px; }
+.dock-fab.fs-fab {
+  left: 14px; right: auto; bottom: 14px;
+  padding: 9px 11px; opacity: .72;
+}
+.dock-fab.fs-fab:hover { opacity: 1; }
 `;
 
 function deckEscHtml(t) {
@@ -185,11 +196,15 @@ export default function deckCard(card) {
 		);
 	}
 
+	const actionBar = document.createElement("div");
+	actionBar.className = "card-action-bar";
+	document.body.appendChild(actionBar);
 	const fab = document.getElementById("dock-fab");
 	if (fab) {
 		fab.innerHTML = `${DECK_SVG_COPY} 填入输入框 <span class="fab-count" id="fab-count">${items.length}</span>`;
 		fab.title = "把选好的决策提示词填入 pi-web 对话框";
 		fab.onclick = () => submit("fill");
+		actionBar.appendChild(fab);
 	}
 	const copyBtn = document.getElementById("copy-btn");
 	if (copyBtn) {
@@ -202,7 +217,7 @@ export default function deckCard(card) {
 	sendFab.innerHTML = `${DECK_SVG_SEND} 直接发送`;
 	sendFab.title = "把决策提示词直接发给助手，立刻执行";
 	sendFab.onclick = () => submit("send");
-	document.body.appendChild(sendFab);
+	actionBar.appendChild(sendFab);
 	const fsFab = document.createElement("button");
 	fsFab.id = "fs-fab";
 	fsFab.className = "dock-fab fs-fab";
