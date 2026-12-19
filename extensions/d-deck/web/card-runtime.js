@@ -19,6 +19,7 @@ const CARD_EXTRA_CSS = `
   color: #fff !important;
 }
 .dock-fab.done-fab { opacity: .55; pointer-events: none; }
+.dock-fab.fs-fab { bottom: 110px; }
 `;
 
 function deckEscHtml(t) {
@@ -202,6 +203,21 @@ export default function deckCard(card) {
 	sendFab.title = "把决策提示词直接发给助手，立刻执行";
 	sendFab.onclick = () => submit("send");
 	document.body.appendChild(sendFab);
+	const fsFab = document.createElement("button");
+	fsFab.id = "fs-fab";
+	fsFab.className = "dock-fab fs-fab";
+	fsFab.innerHTML = "⛶ 全屏";
+	fsFab.title = "全屏查看决策台（填入/直接发送照常可用）";
+	fsFab.onclick = () => {
+		try {
+			if (document.fullscreenElement) document.exitFullscreen();
+			else document.documentElement.requestFullscreen();
+		} catch (e) {}
+	};
+	document.body.appendChild(fsFab);
+	document.addEventListener("fullscreenchange", () => {
+		fsFab.innerHTML = document.fullscreenElement ? "⛶ 退出全屏" : "⛶ 全屏";
+	});
 	window.copyPrompt = () => submit("fill");
 
 	return {
