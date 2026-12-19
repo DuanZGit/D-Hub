@@ -25,19 +25,19 @@ A real miss: the user said "go look this up across the web", and the assistant c
 
 ## Two layers
 
-**Layer 1 — soft injection**: `before_agent_start` matches trigger phrases and injects an invisible reminder for this turn ("this task should go through d-reach; read its SKILL.md first").
+**Layer 1 — soft injection**: `before_agent_start` matches trigger phrases and injects an invisible reminder for this turn ("this task should go through d-reach; read its SKILL.md first"). It skips skills already loaded in the system prompt and caps reminders at 5 per skill per session.
 
-**Layer 2 — hard gate**: `tool_call` blocks the built-in `web_search` / `fetch_content` until the matching SKILL.md has been read in this session, and names the file to read.
+**Layer 2 — hard gate**: `tool_call` blocks the built-in `web_search` / `fetch_content` until a tool call carrying the matching SKILL.md path has started in this session, and names the file to read. Read state resets on `session_start`.
 
 ## Layer 2 is deliberately narrow
 
 1. **Only those two built-in tools; bash untouched.** Daily `curl` runs through bash, and gating it would need an error-prone domain allowlist.
-2. **Local resources pass**: input without `http(s)://` is allowed (`file://`, local images and videos).
-3. **Escape hatch**: any input field containing `#d-reach:allow` passes (explain to the user first); or `PI_SKILL_TRIGGER_GATE=off` disables the layer.
+2. **Local resources pass for `fetch_content`**: input without `http(s)://` is allowed (`file://`, local images and videos); `web_search` is always gated.
+3. **Escape hatch**: any input field containing `#d-reach:allow` passes (explain to the user first); or `PI_SKILL_TRIGGER_GATE` set to `off` / `1` / `true` / `no` / `disabled` disables the layer.
 
 ## Adding a skill
 
-Add one entry to `RULES`; both layers read the same table:
+Add one entry to `RULES` for soft injection. The hard gate blocks `web_search` / `fetch_content` until any rule's SKILL.md has been read and cites `RULES[0]` in its message:
 
 ```ts
 {

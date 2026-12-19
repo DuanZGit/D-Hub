@@ -25,11 +25,11 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 
 1. **当前会话 & 7 日汇总**：所有 `pi-web` 用户默认可用，实时读当前会话上下文 / Token / 花费 / 缓存命中率，并汇总 7 日趋势。
 2. **付费订阅余量**：从本地网关 `/v1/magpie/quotas` 读取 Magpie 的付费订阅/套餐余量（各窗口百分比、余额、重置倒计时），失败时回退读取 `~/.config/magpie/quotas.json`。
-3. **Magpie 渠道**：若本机存在 `~/.config/magpie`（或 `MAGPIE_CONFIG_DIR`），自动启用渠道余额预警与 7 日网关吞吐。
+3. **Magpie 渠道**：若 `~/.config/magpie`（或 `MAGPIE_CONFIG_DIR`）下存在 Magpie 额度/用量数据，自动启用渠道余额预警与 7 日网关吞吐。
 
 ## 特性
 
-- **零外部依赖采集**：内置纯 Node 定时采集器（60 秒周期，多会话共享文件锁防并发），原子写入 `<pi-web>/public/pi-web-usage-data.json`。
+- **零外部依赖采集**：内置纯 Node 采集器（监听 Magpie 数据目录变化并防抖，多会话共享文件锁防并发），原子写入 `<pi-web>/public/pi-web-usage-data.json`。
 - **双模式自愈注入**：兼容原版 `pi-web` `sw.js` 与已打中文补丁的 `sw.js`（不会干扰 `pi-web-zh` / `d-live`），并在 `pi-web` 升级覆盖产物后于下次启动自动恢复注入。
 - **12 套主题自适应**：样式全部走 `pi-web` CSS 变量（`--bg`、`--bg-panel`、`--text`、`--border`、`--accent`），支持顶栏位置（靠左 / 居中 / 中右）、标准胶囊 / 极简图标、隐藏原生右上角统计，以及移动端自适应排版。
 

@@ -21,7 +21,7 @@
 
 During a long task the screen shows a spinner and a list of English tool names. The user waits without knowing where the work is going.
 
-d-live takes agent events (`thinking_delta`, `tool_execution_start`), batches them at sentence boundaries, rewrites them with **the current session model** into 3–6 plain sentences, and pushes them to a floating strip at the top of pi-web.
+d-live takes agent events (`thinking_delta`, `tool_execution_start`), batches them at sentence boundaries, rewrites them with **the current session model** into up to 3 plain lines, and pushes them to a floating strip at the top of pi-web.
 
 ## Data flow
 
@@ -29,11 +29,11 @@ d-live takes agent events (`thinking_delta`, `tool_execution_start`), batches th
 pi agent events → sentence batching → ctx.modelRegistry.complete() rewrite → local SSE (127.0.0.1:18999/live) → front-end strip
 ```
 
-- Batching: at least 70 characters before a sentence break, hard cap 300; queue cap of 4 segments drops new ones to stay live
-- Rewrite: 12-second hard timeout; no file names, function names, ports, or paths
+- Batching: at least 200 characters before a sentence break, hard cap 500; queue cap of 4 segments drops new ones to stay live
+- Rewrite: 25-second hard timeout for narration rewrites, 12 seconds for tool-intent rewrites; no file names, function names, ports, or paths
 - Isolation: every push carries a `sid`; the front end plays only the current session
-- Tool rows start with a zero-latency placeholder (`read` → "take a look"), then the model rewrites them into what it is looking for and why — slower, but more specific
-- Emoji is not forced or fixed: the model decides where to place them and how many; the front end neither adds nor moves them
+- Tool rows show the last thinking sentence immediately when one exists, then the model rewrites them into what it is looking for and why — slower, but more specific; with neither, no row is shown
+- The model chooses 1–2 emoji per line and where to place them; the front end neither adds nor moves them
 
 ## Usage
 

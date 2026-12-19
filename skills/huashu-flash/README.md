@@ -67,7 +67,7 @@ npx skills add alchaincyf/huashu-flash
 
 不是每个站都能快 10 倍。四个站里到九成的只有排版器，它的首屏被 5 个外部同步脚本整个卡住。教程页的提升来自首屏那张两三千像素宽的原图，只在桌面屏幕上成立；img2046 下一步要做组件级拆分；huasheng.ai 剩下的是字体和域名跳转、CDN 配置。
 
-过程中踩过、已经写进 skill 的坑：
+踩过的坑：
 
 - 从自己电脑量线上，所有网站的首字节时间都在 1.4 秒上下，连 vercel.com 也是，原因是测量机走了代理。所以量线上之前先量一个对照站。
 - 托管平台的在线图片转换有免费额度，超了新图片直接报错。能在构建时预先生成的，就预先生成。
@@ -129,6 +129,6 @@ MIT License © [花叔 Huashu](https://github.com/alchaincyf)
 
 **huashu-flash** turns the method from Anthropic's engineering post *[How we made claude.ai 3x faster in two weeks](https://claude.dev/blog/how-we-made-claude-ai-faster/)* into an agent skill for speeding up your own website: define what "usable" means, measure a baseline (cold cache, Fast 4G, p75 of 10 runs), build ratchets and guardrails before touching code (golden tests, visual regression, smoke tests, SEO parity), find deterministic proxy metrics and prove they track real latency, hill-climb one commit at a time, and report with interleaved A/B paired measurements. Humans keep ambition, taste and direction; deploys need your approval.
 
-Field results on four real sites (lab, paired A/B, p75): a Markdown editor went from 2238ms to 209ms to first keystroke (−90.7%); a tutorial page from 7776ms to 1588ms (−79.6%); two already-optimized sites improved 11–13%. Not every site can get 10x faster, and the skill says so.
+Field results on four real sites (lab, paired A/B, p75): a WeChat article formatter went from 2238ms to 209ms to first keystroke (−90.7%); a tutorial page from 7776ms to 1588ms (−79.6%); two already-optimized sites improved 11–13.4%. Not every site can get 10x faster, and the skill says so.
 
 Install: `npx skills add alchaincyf/huashu-flash`. The skill content is in Chinese. MIT licensed.

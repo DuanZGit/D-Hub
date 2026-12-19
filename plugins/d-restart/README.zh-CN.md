@@ -43,13 +43,13 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 | --- | --- |
 | Agent 工具 | 模型自己调 `d_restart`（改完插件让它重启时，传 `reason` 让恢复的会话知道原因） |
 | 斜杠命令 | `/d-restart [原因]`（简写 `/restart`） |
-| 命令行 | `d-restart`，或 `node <包目录>/scripts/d-restart.mjs` |
+| 命令行 | `node <包目录>/scripts/d-restart.mjs`，或 PATH 上的 `d-restart` 包装脚本 |
 
 命令行参数：
 
 ```bash
-d-restart.mjs --delay 3 --caller <sessionId> --reason "更新插件"
-d-restart.mjs --dry-run        # 只看当前有几个忙碌会话，不重启
+node <包目录>/scripts/d-restart.mjs --delay 3 --caller <sessionId> --reason "更新插件"
+node <包目录>/scripts/d-restart.mjs --dry-run        # 只看当前有几个忙碌会话，不重启
 ```
 
 ## 配置
@@ -72,7 +72,7 @@ export PI_WEB_PORT=30142
 ## 限制
 
 - **Linux + systemd user** 是默认路径。macOS 没有 systemd，靠 `PI_WEB_RESTART_CMD` 兜底，但守护进程只能是普通 detached 进程，重启命令若把整个进程树带走就失效。
-- 依赖 pi-web 的 `/api/agent/running` 与 `/api/agent/:id` 接口，纯 CLI 模式用不上。
+- 依赖 pi-web 的 `/api/agent/running` 与 `/api/agent/:id` 接口。
 - 快照只存会话 ID 和 session 文件路径，不存对话内容——内容本来就在 session 文件里。
 
 ## 排障
@@ -83,9 +83,10 @@ tail -f /tmp/piweb-safe-restart.log
 
 常见失败：
 
-- `共扫描到 0 个正在忙碌的会话` —— 端口探错了，或会话在重启前就结束了
+- `共扫描到 0 个正在忙碌的会话` —— 扫描时没有会话在跑任务，重启继续但不会恢复任何会话
+- `扫描运行中会话失败，取消重启以保全任务` —— pi-web 接口不可达或返回异常，检查端口和 `systemctl --user status pi-web`
 - `超时 60s 未能探测到 pi-web 恢复就绪` —— 服务没起来，先手动 `systemctl --user status pi-web`
-- `恢复会话 ... 失败` —— 会话文件被删了或 ID 对不上
+- `会话 ... 探活 15s 仍不可用` 或 `恢复下发最终失败` —— 会话重启后没响应，或下发重试 3 次仍失败；快照保留供排查
 
 ## License
 

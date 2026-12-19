@@ -23,7 +23,7 @@ pi-web 的本地改动（完成通知显示项目名与会话名、界面文案�
 
 ## 它做什么
 
-只做一件事：扩展加载时跑一次 `apply.py`。
+只做一件事：扩展加载时跑一次 `apply.py`，两次运行至少间隔 `PI_WEB_PATCH_INTERVAL_H` 小时。
 
 - 所有改动登记在 `~/.pi/agent/.cn-patches/patches.json`
 - `apply.py` 负责重放，**幂等**：已应用的跳过，只有被升级冲掉的才写回

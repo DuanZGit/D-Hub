@@ -25,13 +25,13 @@ d-usage embeds an adaptive usage pill and multi-tab popover directly into the `p
 
 1. **Pi sessions & 7-day trends**: Works out of the box on any `pi-web` setup for current session tokens, context usage, cost, cache hit rate, and 7-day session totals.
 2. **Paid subscription quotas**: Reads Magpie's paid subscription/plan quotas (subscription windows, balances, reset countdowns) from the local gateway `/v1/magpie/quotas`, falling back to `~/.config/magpie/quotas.json`.
-3. **Magpie channels**: Automatically unlocks channel balances & 7-day gateway stats when `~/.config/magpie` (or `MAGPIE_CONFIG_DIR`) exists.
+3. **Magpie channels**: Automatically unlocks channel balances & 7-day gateway stats when Magpie quota/usage data exists under `~/.config/magpie` (or `MAGPIE_CONFIG_DIR`).
 
 ## Features
 
-- **Zero external daemon required**: Built-in pure Node collector (60s interval with cross-session lockfile coordination) atomically writes `<pi-web>/public/pi-web-usage-data.json`.
+- **Zero external daemon required**: Built-in pure Node collector (watches Magpie data with debounce, coordinated across sessions by a lockfile) atomically writes `<pi-web>/public/pi-web-usage-data.json`.
 - **Self-healing dual-mode injector**: Works on both vanilla `pi-web` `sw.js` and custom-patched `sw.js` without disturbing existing patches, and re-applies automatically after `pi-web` upgrades.
-- **Theme-native UI**: Uses `pi-web` CSS custom properties (`--bg`, `--bg-panel`, `--text`, `--border`, `--accent`), supporting bar alignment, compact badge mode, optional hiding of the native stats widget, and mobile-friendly layouts.
+- **12-theme adaptive UI**: Uses `pi-web` CSS custom properties (`--bg`, `--bg-panel`, `--text`, `--border`, `--accent`), supporting bar alignment, compact badge mode, optional hiding of the native stats widget, and mobile-friendly layouts.
 
 ## Screenshots
 
@@ -104,8 +104,8 @@ The popover lays out four usage domains on one panel and follows both light and 
 
 | Variable | Description |
 | --- | --- |
-| `PI_WEB_DIR` | Override `@agegr/pi-web` installation directory |
-| `AGY_BIN` | Override path to `agy` CLI |
+| `PI_WEB_DIR` | Override `@agegr/pi-web` installation directory (default: auto-detected from `PATH`, global `node_modules`, etc.) |
+| `AGY_BIN` | Override path to `agy` CLI (default: `~/.local/bin/agy`, then `PATH`) |
 | `MAGPIE_GATEWAY_URL` | Override Magpie gateway base URL (default `http://127.0.0.1:3425`) |
 | `MAGPIE_CONFIG_DIR` | Override Magpie config directory (default `~/.config/magpie`) |
 

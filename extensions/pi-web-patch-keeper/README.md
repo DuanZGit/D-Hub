@@ -23,7 +23,7 @@ Local pi-web changes (project and session names in completion notifications, UI 
 
 ## What it does
 
-One thing: run `apply.py` when the extension loads.
+One thing: run `apply.py` when the extension loads, at most once per `PI_WEB_PATCH_INTERVAL_H` hours.
 
 - All changes are registered in `~/.pi/agent/.cn-patches/patches.json`
 - `apply.py` replays them and is **idempotent**: applied patches are skipped; only ones wiped by an upgrade are written back

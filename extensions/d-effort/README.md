@@ -1,6 +1,6 @@
 # d-effort
 
-Model-aware automatic reasoning levels for pi. It asks a configurable SystemOne-compatible decision endpoint to rate each user turn, then maps the result onto levels the active model declares as supported.
+Model-aware automatic reasoning levels for pi. It rates each user turn with a configured decision model (or a SystemOne-compatible bridge), then maps the result onto levels the active model declares as supported.
 
 ## Install
 
@@ -14,7 +14,7 @@ The extension uses pi's native `ctx.modelRegistry.classify()` API and decision-m
 D_EFFORT_CLASSIFIER=typesafe/jev-latest pi
 ```
 
-The extension has no mandatory local service dependency. `D_EFFORT_URL` is only for installations that already run a compatible bridge.
+No local service is required. `D_EFFORT_URL` is only for installations that already run a compatible bridge.
 
 ## How it chooses a level
 
@@ -28,9 +28,9 @@ D_EFFORT_MODEL_MAP='{"openai/gpt-5.1":["low","medium","high","high"],"deepseek/e
 
 ## Magpie ownership
 
-For the `magpie` provider, this extension does not classify the turn. Magpie remains the sole decision-maker, so other clients and agents using the same Magpie group keep the same `effort=auto` behavior. If a Magpie-compatible provider is configured under another provider ID, list it in `D_EFFORT_MAGPIE_PROVIDERS` (comma-separated).
+For the `magpie` provider, this extension does not classify the turn. Magpie is the sole decision-maker, so other clients and agents using the same Magpie group keep the same `effort=auto` behavior. If a Magpie-compatible provider is configured under another provider ID, list it in `D_EFFORT_MAGPIE_PROVIDERS` (comma-separated).
 
-Magpie's existing `decide=` URL remains the integration point for a shared external classifier. Magpie does not expose a plugin registration API for new `decide` classifiers; gateway middleware is not the classifier extension point.
+Magpie's `decide=` URL is the integration point for a shared external classifier. Magpie does not expose a plugin registration API for new `decide` classifiers; gateway middleware is not the classifier extension point.
 
 ## Commands and settings
 

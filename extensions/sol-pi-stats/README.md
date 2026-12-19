@@ -24,10 +24,10 @@ sol-pi's observation-pack folds large tool outputs into placeholders and saves a
 This extension aggregates the ledger into one always-on status line:
 
 ```
-⚡SoL saved 36M tok · 22 packs
+· ⚡SoL 省 36M tok（22 包）
 ```
 
-`/sol` shows details: pack count, cumulative savings, cost range, top packs.
+`/sol` shows details: pack count, cumulative tokens avoided, cost estimates at input and cache prices, and the top 5 packs.
 
 ## Data source
 
@@ -41,7 +41,7 @@ In rows with `event=placeholder`, `removedTokens` is what that request avoided s
 
 - **Event-driven, no timers** — refreshes on session events, never idles
 - **Reads cache only in sync phases** — no `await`, so a reloaded session cannot leave a stale `ctx`
-- **(size, mtime) cache** — an unchanged ledger is not re-parsed
+- **(size, mtime) cache** — an unchanged ledger is not re-read
 - **Silent on failure** — stats never break a session
 
 ## Usage

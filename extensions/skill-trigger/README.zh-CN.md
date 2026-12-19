@@ -25,19 +25,19 @@ pi 的技能是渐进披露：系统提示里只有 name + description，正文�
 
 ## 两层防线
 
-**层 1 — 软注入**：`before_agent_start` 里检测触发词，命中就往本轮注入一条不显示的提醒（「这个任务该走 d-reach，先读 SKILL.md」）。
+**层 1 — 软注入**：`before_agent_start` 里检测触发词，命中就往本轮注入一条不显示的提醒（「这个任务该走 d-reach，先读 SKILL.md」）。技能已在系统提示里加载则跳过；每个技能每会话最多提醒 5 次。
 
-**层 2 — 硬门禁**：`tool_call` 里拦住内置 `web_search` / `fetch_content`。本会话没读过对应 SKILL.md 就不放行，并给出该读哪个文件。
+**层 2 — 硬门禁**：`tool_call` 里拦住内置 `web_search` / `fetch_content`。本会话还没出现带对应 SKILL.md 路径的工具调用就不放行，并给出该读哪个文件。`session_start` 时清除已读状态。
 
 ## 层 2 刻意做窄
 
 1. **只拦这两个内置工具，不碰 bash**。日常 `curl` 全走 bash，拦它需要域名白名单那种易错设计。
-2. **本地资源不拦**：输入里没有 `http(s)://` 就放行（`file://`、本地图片/视频）。
-3. **逃生舱**：任一输入字段带 `#d-reach:allow` 即放行（需先向用户说明理由）；或 `PI_SKILL_TRIGGER_GATE=off` 整层关掉。
+2. **本地资源豁免只针对 `fetch_content`**：输入里没有 `http(s)://` 就放行（`file://`、本地图片/视频）；`web_search` 始终受门禁。
+3. **逃生舱**：任一输入字段带 `#d-reach:allow` 即放行（需先向用户说明理由）；或把 `PI_SKILL_TRIGGER_GATE` 设为 `off` / `1` / `true` / `no` / `disabled` 整层关掉。
 
 ## 扩展新技能
 
-往 `RULES` 加一条即可，软注入与硬门禁共用同一张表：
+往 `RULES` 加一条用于软注入。硬门禁在任一规则的 SKILL.md 被读过之前拦住 `web_search` / `fetch_content`，拦截文案里引用 `RULES[0]`：
 
 ```ts
 {

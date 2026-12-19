@@ -28,13 +28,13 @@
 | 规则 | 为什么危险 | 替代写法 |
 | --- | --- | --- |
 | `systemctl restart/stop/kill pi-web` | 掐断其他正在跑的会话，in-flight 轮次全丢 | `d_restart` 工具或 `d-restart` 命令 |
-| `systemctl cat` | unit 里的 `Environment=` 整行带明文 | `systemctl show <unit> -p EnvironmentFiles,ExecStart,User` |
+| `systemctl cat` | unit 里的 `Environment=` 整行带明文 | `systemctl show <unit> -p EnvironmentFiles,ExecStart,WorkingDirectory,User` |
 | `systemctl show ... Environment` | 直接 dump 变量值 | `systemctl show <unit> -p EnvironmentFiles` |
-| 裸 `env` / `printenv` | dump 当前进程全部环境变量 | 只查确定的变量名 |
-| `printenv <敏感名>` | 打印该变量明文 | 用 `safe_inspect` 类工具看存在/长度/哈希 |
-| `cat <密钥文件>` | 文件内容就是明文密钥 | 看权限与哈希，不看值 |
-| 读 `/proc/*/environ` | 进程环境块原始字节 | 同上 |
-| `grep` 全环境 | 命中行把值一起打出来 | 按字段名白名单过滤 |
+| 裸 `env` / `printenv` | dump 当前进程全部环境变量 | `printenv` 接 `cut -d= -f1`（只看变量名） |
+| `printenv <敏感变量名>` | 打印该变量明文 | `safe_inspect action=env`（只列变量名） |
+| `cat <密钥文件>` | 文件内容就是明文密钥 | `safe_inspect action=secret`（存在/长度/sha8） |
+| 读 `/proc/*/environ` | 进程环境块原始字节 | `tr '\0' '\n' < /proc/PID/environ` 接 `cut -d= -f1`（只看变量名） |
+| `grep` 全环境 | 命中行把值一起打出来 | 先用 `cut -d= -f1` 只取变量名，再筛 |
 
 ## 用法
 
@@ -45,7 +45,7 @@
 
 ## 实现
 
-在 `tool_call` 钩子里匹配 bash 命令，返回 `{ block: true, reason, alternative }`，命令根本不会执行。规则表 `RULES` 是一条正则 + 一句原因 + 一个替代写法，加新规则只加一条。
+在 `tool_call` 钩子里匹配 bash 命令，返回 `{ block: true, reason }`，命令根本不会执行。规则在 `native/pi-rust-core/src/pi_cmd_guard.rs`，每条是一条正则 + 一句原因 + 一个替代写法。
 
 ## 限制
 

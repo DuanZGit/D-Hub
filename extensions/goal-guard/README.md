@@ -30,7 +30,7 @@ goal-guard pins **what this session must achieve** into the system prompt of eve
 ```
 /goal Migrate the login flow to email codes   # set (rest of the line is the goal)
 /goal                                        # show current goal
-/goal clear                                  # clear
+/goal clear                                  # clear (or 清除)
 ```
 
 For automation, seed it from the environment:
@@ -42,19 +42,20 @@ GOAL="Make d-reach quota counting daily" pi
 ## How
 
 ```ts
-pi.on("before_agent_start", (event) => goal ? {
-  systemPrompt: `${event.systemPrompt}\n\n## Session goal\n${goal}\n\n${RULE}`,
-} : undefined);
+pi.on("before_agent_start", (event) => {
+  if (!goal) return;
+  return { systemPrompt: goalGuardBuildPrompt(event.systemPrompt, goal) };
+});
 ```
 
-The two injected rules:
+The prompt is appended with `## 本会话目标`, the goal line, and two rules:
 
-1. If a new request drifts from the goal, confirm in one sentence before acting ("this diverges from X: do it now, or record it as a todo?")
+1. If a new request drifts from the goal, confirm in one sentence before acting ("this diverges from X: do it now, or record it as a todo?"), do not silently switch topics
 2. After each chunk of work, look back at the goal and state what is still missing
 
 ## Limits
 
-- The goal lives in a process variable; after a pi restart you must set it again unless you use `GOAL`.
+- The goal lives in a process variable; after a pi restart you must set it again. `GOAL` only seeds the initial goal at startup.
 - It makes the goal visible every turn; it does not judge whether the goal is met.
 
 ## License

@@ -43,13 +43,13 @@ Three triggers, same effect:
 | --- | --- |
 | Agent tool | The model calls `d_restart` (pass `reason` so resumed sessions learn why) |
 | Slash command | `/d-restart [reason]` (alias `/restart`) |
-| CLI | `d-restart`, or `node <package>/scripts/d-restart.mjs` |
+| CLI | `node <package>/scripts/d-restart.mjs`, or a `d-restart` wrapper on PATH |
 
 CLI flags:
 
 ```bash
-d-restart.mjs --delay 3 --caller <sessionId> --reason "plugin update"
-d-restart.mjs --dry-run        # list busy sessions without restarting
+node <package>/scripts/d-restart.mjs --delay 3 --caller <sessionId> --reason "plugin update"
+node <package>/scripts/d-restart.mjs --dry-run        # list busy sessions without restarting
 ```
 
 ## Configuration
@@ -72,7 +72,7 @@ export PI_WEB_PORT=30142
 ## Limits
 
 - **Linux + systemd user** is the default path. macOS has no systemd and falls back to `PI_WEB_RESTART_CMD`, where the supervisor is an ordinary detached process — if the restart command takes the whole process tree down, it dies too.
-- Depends on pi-web's `/api/agent/running` and `/api/agent/:id`; nothing to do in pure CLI.
+- Depends on pi-web's `/api/agent/running` and `/api/agent/:id` endpoints.
 - The snapshot stores session IDs and file paths only — content already lives in the session files.
 
 ## Troubleshooting
@@ -83,9 +83,10 @@ tail -f /tmp/piweb-safe-restart.log
 
 Common failures:
 
-- `scanned 0 busy sessions` — wrong port, or sessions ended before the restart
-- `timed out after 60s waiting for pi-web` — service did not come up; check `systemctl --user status pi-web`
-- `resume session ... failed` — session file removed or ID mismatch
+- `共扫描到 0 个正在忙碌的会话` — no session was running a task when scanned; the restart proceeds without resuming anything
+- `扫描运行中会话失败，取消重启以保全任务` — pi-web's API is unreachable or returned an error; check the port and `systemctl --user status pi-web`
+- `超时 60s 未能探测到 pi-web 恢复就绪` — service did not come up; check `systemctl --user status pi-web`
+- `会话 ... 探活 15s 仍不可用` or `恢复下发最终失败` — the session did not respond after restart or delivery failed after 3 retries; the snapshot is kept for inspection
 
 ## License
 

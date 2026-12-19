@@ -35,9 +35,9 @@ The model calls `skill_search`:
 | Parameter | Meaning |
 | --- | --- |
 | `query` | Task description or keywords; omit to list every skill name |
-| `limit` | Results to return, default 8 |
+| `limit` | Results to return, default 8, clamped to 1–30 (ignored when `query` is omitted) |
 
-Returns `name` / `description` / absolute SKILL.md path. The model reads the body with `read` before deciding, so `path` is mandatory.
+Matched results include `name`, `description`, and the absolute SKILL.md path. With `query` omitted, it returns every skill name grouped by source; if nothing matches, it falls back to listing all skills with paths. The model reads the body with `read` before deciding, so `path` is mandatory.
 
 ## Three design constraints
 
@@ -49,8 +49,9 @@ Returns `name` / `description` / absolute SKILL.md path. The model reads the bod
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PI_AGENT_DIR` | `~/.pi/agent` | Skill root |
-| `DESC_MAX` | `200` | Description truncation length |
+| `PI_AGENT_DIR` | `~/.pi/agent` | Agent dir; supplies user and package skill roots |
+
+Description truncation is fixed at 200 characters (`DESC_MAX` in `index.ts`).
 
 ## Relation to ask-me
 

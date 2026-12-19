@@ -42,19 +42,20 @@ GOAL="把 d-reach 的额度计数改成按天" pi
 ## 原理
 
 ```ts
-pi.on("before_agent_start", (event) => goal ? {
-  systemPrompt: `${event.systemPrompt}\n\n## 本会话目标\n${goal}\n\n${RULE}`,
-} : undefined);
+pi.on("before_agent_start", (event) => {
+  if (!goal) return;
+  return { systemPrompt: goalGuardBuildPrompt(event.systemPrompt, goal) };
+});
 ```
 
-注入的守则两条：
+系统提示末尾会追加 `## 本会话目标`、目标行和两条守则：
 
-1. 新请求若偏离目标，先用一句话确认再动手（「这偏离了 X：插队做，还是先记成待办？」）
+1. 新请求若偏离目标，先用一句话确认再动手（「这偏离了 X：插队做，还是先记成待办？」），不要默默换题
 2. 每完成一段工作，回头看一眼目标，说清「离目标还差什么」
 
 ## 限制
 
-- 目标保存在扩展的进程内变量里，pi 重启后需要重新 `/goal`；想持久化就用 `GOAL` 环境变量。
+- 目标保存在扩展的进程内变量里，pi 重启后需要重新 `/goal`。`GOAL` 只在启动时提供初始值。
 - 它只负责「让目标每轮可见」，不负责判定目标是否完成。
 
 ## License

@@ -54,8 +54,7 @@ SVG 图表生成脚本，提供自动验证和 PNG 导出。
 
 ### 3. generate-from-template.py
 
-基于风格配置和 JSON 数据生成 SVG。当前版本不再只是简单塞入 `nodes/arrows`，
-而是会执行 style guide 中的部分可计算规则，例如：
+基于风格配置和 JSON 数据生成 SVG，并执行 style guide 中的可计算规则。支持以下字段：
 
 - `style` - 风格编号（1-12）或规范风格名
 - `semantic_profile` - 可选语义契约；Style 9-12 默认分别启用 C4、云部署、事件流和可观测性契约
@@ -121,7 +120,7 @@ python3 ./generate-from-template.py memory ./output/mem0.svg '{
 
 ## 依赖
 
-所有脚本需要至少一个 PNG 渲染器（推荐 cairosvg）：
+SVG 校验与 PNG 导出脚本需要至少一个 PNG 渲染器（推荐 cairosvg）：
 
 - **cairosvg**（推荐）- SVG 转 PNG，CSS 支持最好
   ```bash

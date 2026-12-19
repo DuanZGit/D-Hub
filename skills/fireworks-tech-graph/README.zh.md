@@ -16,19 +16,19 @@
 
 ## 输出质量
 
-当前工作树增强了各主题的辅助文字可读性，并提供完整文字报告。在输入中设置 `"text_policy": "strict"`，可在写文件前拒绝可见文字截断；报告保留原文并提示调整方式。中文描述会使用可用的第二行。各风格的细节与测量边界见[视觉质量说明](references/visual-quality.md)。
+报告会检查各主题的完整文字呈现。在输入中设置 `"text_policy": "strict"`，可在写文件前拒绝可见文字截断；报告保留原文并提示调整方式。中文描述会使用可用的第二行。各风格的细节与测量边界见[视觉质量说明](references/visual-quality.md)。
 
 ```bash
 python3 "$SKILL_ROOT/scripts/fireworks.py" version
 python3 "$SKILL_ROOT/scripts/fireworks.py" export-png diagram.svg diagram.png --width 1920
 ```
 
-`version` 返回包版本、实际 Skill 路径和可用的 Git 状态；`doctor` 分别报告 SVG、HTML、PNG、GIF 的运行条件。PNG 导出校验根画布与图片尺寸，采用原子写入并回读实际像素宽高。需要 Chromium 还原效果时仍可使用浏览器 PNG 导出器。下方动图保留为已发布的 1.2.0 参考，本次未发布升级沿用其动效契约。
+`version` 返回包版本、实际 Skill 路径和可用的 Git 状态；`doctor` 分别报告 SVG、HTML、PNG、GIF 的运行条件。PNG 导出校验根画布与图片尺寸，采用原子写入并回读实际像素宽高。需要 Chromium 还原效果时可使用浏览器 PNG 导出器。下方动图是已发布的 1.2.0 参考。
 
 
 ## 概述
 
-`fireworks-tech-graph` 是一份可由 **Codex 和 Claude Code 共用**的 Agent Skill。它将自然语言描述转化为经过几何校验的 SVG、高分辨率 PNG、经过媒体探测验证的 SVG 转 GIF 语义动效与离线交互 HTML。聚焦后的动效链路只接收生成器产出的语义 SVG，只输出一个紧凑、可验证的 GIF。项目内置 **11 种生成器风格** + **1 种 AI 手绘风格（Dark Luxury）**；新增的四种工程风格分别为 C4 评审、云部署、事件流和可靠性排查提供可执行语义契约，同时保留 AI/Agent Pattern 与全部 14 种 UML 图类型。
+`fireworks-tech-graph` 是一份可由 **Codex 和 Claude Code 共用**的 Agent Skill。它将自然语言描述转化为经过几何校验的 SVG、高分辨率 PNG、经过媒体探测验证的 SVG 转 GIF 语义动效与离线交互 HTML。聚焦后的动效链路只接收生成器产出的语义 SVG，只输出一个紧凑、可验证的 GIF。项目内置 **11 种生成器风格** + **1 种 AI 手绘风格（Dark Luxury）**；四种工程风格分别为 C4 评审、云部署、事件流和可靠性排查提供可执行语义契约，同时保留 AI/Agent Pattern 与全部 14 种 UML 图类型。
 
 ```
 用户: "画一张 Mem0 的架构图，暗黑风格"
@@ -132,7 +132,7 @@ python3 "$SKILL_ROOT/scripts/fireworks.py" export-png diagram.svg diagram.png --
 保留所选风格的字体、配色、卡片材质和品牌化细节。
 ```
 
-新增的四种工程风格可以直接使用下面的“提示词指纹”，让路由同时选中
+四种工程风格可以直接使用下面的“提示词指纹”，让路由同时选中
 对应的视觉语言与领域语义契约：
 
 ```text
@@ -163,7 +163,7 @@ python3 "$SKILL_ROOT/scripts/fireworks.py" export-png diagram.svg diagram.png --
 - **产品图标库** — 40+ 产品品牌色：OpenAI、Anthropic、Pinecone、Weaviate、Kafka、PostgreSQL……
 - **泳道分组** — 自动为复杂架构添加层级标签
 - **SVG + PNG 双输出** — SVG 可编辑，1920px PNG 可直接嵌入文章
-- **聚焦的语义 GIF 动效** — 只支持生成 SVG 输入和 GIF 输出；连接线从无到有并按语义顺序绘制。Style 1–12 的数据包头、终端证据流、Blueprint bead、14×10 Notion memory card、玻璃任务胶囊、治理印章、API token train、宝石 tracer、评审 cursor、双活区域流、事件列车和运维瀑布 scanner 均已验收；共享 `+2s-settled-flow` 时间修订也已成为正式默认
+- **聚焦的语义 GIF 动效** — 只支持生成 SVG 输入和 GIF 输出；连接线从无到有并按语义顺序绘制。Style 1–12 的动效契约均为 `user-approved`。共享 `+2s-settled-flow` 时间修订同样标记为 `user-approved`，默认 5.75 秒/115 帧循环在第 38–109 帧保持完整稳定流，第 110–114 帧 reset
 - **渲染器友好** — 纯内联 SVG，不依赖外部字体；在 cairosvg、rsvg-convert、headless Chrome 下都能稳定渲染
 
 ---

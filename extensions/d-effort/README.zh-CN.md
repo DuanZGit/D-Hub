@@ -32,9 +32,9 @@ D_EFFORT_MODEL_MAP='{"openai/gpt-5.1":["low","medium","high","high"],"deepseek/e
 
 ## 与 Magpie 配合
 
-当 Pi 的模型 provider 是 `magpie` 时，扩展不再判档，由 Magpie 的 `effort=auto` 唯一决策。同一个路由组给 Claude Code、OpenCode 等其他 Agent 使用时仍照常判档，不会因 Pi 扩展改变行为。若 Magpie 被配置在其他 provider ID 下，可将该 ID 加进 `D_EFFORT_MAGPIE_PROVIDERS`（逗号分隔）。
+当 Pi 的模型 provider 是 `magpie` 时，扩展不判档，由 Magpie 的 `effort=auto` 唯一决策。同一个路由组给 Claude Code、OpenCode 等其他 Agent 使用时，`effort=auto` 行为不变。若 Magpie 被配置在其他 provider ID 下，可将该 ID 加进 `D_EFFORT_MAGPIE_PROVIDERS`（逗号分隔）。
 
-Magpie 现有的 `decide=` 外接服务仍是共享分类器的接入点。Magpie 没有注册自定义 `decide` 分类器的插件接口；Gateway Middleware 也不是分类器扩展点。
+Magpie 的 `decide=` 外接服务是共享分类器的接入点。Magpie 没有注册自定义 `decide` 分类器的插件接口；Gateway Middleware 也不是分类器扩展点。
 
 ## 命令和设置
 

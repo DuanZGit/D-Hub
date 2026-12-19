@@ -64,7 +64,7 @@ PKGS["auto-name"] = {
 1. **零成本起名**：agent 刚启动、会话还没有名字时，直接把第一条用户消息的前 24 个字设成标题。侧栏和完成通知立刻可辨识。首轮启动常常拿不到会话条目，所以一轮跑完时还会补一次，保证只聊一句的会话也有名字。
 2. **模型精修**：每轮彻底跑完后检查一次，距上次命名新增 ≥ 3 条用户消息，就调 pi-web 的 `POST /api/sessions/:id/auto-name` 重新生成一次标题。
 
-两层之间用状态文件隔开，不会每轮都去调模型。
+状态文件按会话记录用户消息数和上次命名时间，不会每轮都去调模型。
 
 ## 三条纪律
 
@@ -114,7 +114,7 @@ This extension grows titles on its own, in two tiers:
 1. **Free naming** — when the agent starts and the session has no title, take the first 24 characters of the first user message. The sidebar and completion notifications become readable immediately. The first `agent_start` often cannot see the session entries yet, so it also retries once when the turn settles, which covers sessions that end after a single message.
 2. **Model refinement** — after each completed turn, if at least 3 new user messages appeared since the last naming, call pi-web's `POST /api/sessions/:id/auto-name` to regenerate.
 
-State the last naming per session, so it never calls a model every turn.
+The user-message count and last naming time are stored per session in the state file, so it does not call a model every turn.
 
 ## Three rules
 
@@ -163,7 +163,7 @@ PKGS["d-live"] = {
 
 长任务里，屏幕上只有一个转圈的 spinner 和一串英文工具名。用户在等，却不知道这件事推进到哪了、下一步往哪走。
 
-d-live 把 agent 事件（`thinking_delta`、`tool_execution_start`）按句切段，用**当前会话的模型**改写成 3–6 句日常话，推到 pi-web 页面顶部的浮层条里播。
+d-live 把 agent 事件（`thinking_delta`、`tool_execution_start`）按句切段，用**当前会话的模型**改写成最多 3 行日常话，推到 pi-web 页面顶部的浮层条里播。
 
 ## 数据流
 
@@ -171,11 +171,11 @@ d-live 把 agent 事件（`thinking_delta`、`tool_execution_start`）按句切�
 pi agent 事件 → 按句切段 → ctx.modelRegistry.complete() 改写 → 本地 SSE(127.0.0.1:18999/live) → 前端浮层
 ```
 
-- 切段：至少 70 字才允许按句号切，硬上限 300 字；队列上限 4 段，超了丢新段，保证实时性
-- 改写：单次硬超时 12 秒；不写文件名、函数名、端口、路径
+- 切段：至少 200 字才允许按句号切，硬上限 500 字；队列上限 4 段，超了丢新段，保证实时性
+- 改写：播报改写单次硬超时 25 秒，工具意图改写 12 秒；不写文件名、函数名、端口、路径
 - 隔离：每条推送带 `sid`，前端只播当前会话的
-- 工具行先用零延迟规则占位（`read` → 「看一眼」），随后由模型改写成「在哪找什么、为了什么」，慢一点但更具体
-- emoji 不强制、不固定：模型按内容自己决定放哪、放几个，前端不补也不挪位置
+- 工具行有思考句时先立刻显示最后一句，随后由模型改写成「在哪找什么、为了什么」，慢一点但更具体；两者都没有时该行不显示
+- 每行带 1–2 个 emoji，由模型决定放哪、放几个，前端不补也不挪位置
 
 ## 用法
 
@@ -207,7 +207,7 @@ pi agent 事件 → 按句切段 → ctx.modelRegistry.complete() 改写 → 本
 
 During a long task the screen shows a spinner and a list of English tool names. The user waits without knowing where the work is going.
 
-d-live takes agent events (`thinking_delta`, `tool_execution_start`), batches them at sentence boundaries, rewrites them with **the current session model** into 3–6 plain sentences, and pushes them to a floating strip at the top of pi-web.
+d-live takes agent events (`thinking_delta`, `tool_execution_start`), batches them at sentence boundaries, rewrites them with **the current session model** into up to 3 plain lines, and pushes them to a floating strip at the top of pi-web.
 
 ## Data flow
 
@@ -215,11 +215,11 @@ d-live takes agent events (`thinking_delta`, `tool_execution_start`), batches th
 pi agent events → sentence batching → ctx.modelRegistry.complete() rewrite → local SSE (127.0.0.1:18999/live) → front-end strip
 ```
 
-- Batching: at least 70 characters before a sentence break, hard cap 300; queue cap of 4 segments drops new ones to stay live
-- Rewrite: 12-second hard timeout; no file names, function names, ports, or paths
+- Batching: at least 200 characters before a sentence break, hard cap 500; queue cap of 4 segments drops new ones to stay live
+- Rewrite: 25-second hard timeout for narration rewrites, 12 seconds for tool-intent rewrites; no file names, function names, ports, or paths
 - Isolation: every push carries a `sid`; the front end plays only the current session
-- Tool rows start with a zero-latency placeholder (`read` → "take a look"), then the model rewrites them into what it is looking for and why — slower, but more specific
-- Emoji is not forced or fixed: the model decides where to place them and how many; the front end neither adds nor moves them
+- Tool rows show the last thinking sentence immediately when one exists, then the model rewrites them into what it is looking for and why — slower, but more specific; with neither, no row is shown
+- The model chooses 1–2 emoji per line and where to place them; the front end neither adds nor moves them
 
 ## Usage
 
@@ -249,20 +249,20 @@ Without that injection the SSE server still runs; nothing shows in the page.
 PKGS["d-split"] = {
     "zh": {
         "tagline": "聊偏了，按一条消息把会话切成两个独立会话",
-        "sub": "原会话一个字节不动 · 不给切点先给时间轴",
+        "sub": "原会话默认不动（除非改名）· 不给切点先给时间轴",
         "body": """
 ## 它解决什么
 
 一个会话聊了很久，中途开了个新话题。继续聊下去两边互相污染上下文；从头开新会话，之前那段又带不走。
 
-d-split 按切点把会话拆成两个独立的 `.jsonl`：切点及之前是 A 段，切点之后是 B 段。**原会话文件保持原样**，两个新会话各自可以继续。
+d-split 按切点把会话拆成两个独立的 `.jsonl`：切点及之前是 A 段，切点之后是 B 段。**原会话文件保持原样**（传 `nameOriginal` 时只在末尾追加一条改名记录），两个新会话各自可以继续。
 
 ## 为什么自己写文件
 
 会话是一棵树。`fork_branch` 只能切出「根 → 某条路径」，切不出「切点之后」那一段。所以这里按 `parentId` 链自己拼两段：
 
-- A 段 = 根 .. 切点
-- B 段 = 切点之后 .. leaf，首条的 `parentId` 改指向一条注入的 `custom_message`（说明「本段由拆分而来，已完成的部分不要重做」）
+- A 段 = 根 .. 切点，开头挂一条注入的 `custom_message` 标记
+- B 段 = 切点之后 .. leaf，开头挂一条注入的 `custom_message` 标记（说明「本段由拆分而来，已完成的部分不要重做」）
 
 ## 用法
 
@@ -275,8 +275,10 @@ d-split 按切点把会话拆成两个独立的 `.jsonl`：切点及之前是 A 
 | `nameA` / `nameB` | 两侧会话标题 |
 | `noteB` | 插到 B 开头的说明，省略则自动生成 |
 | `wake` | `both`（默认）/ `b` / `none`，拆完要不要自动起跑 |
+| `nameOriginal` | 原会话的新标题，以 `session_info` 条目追加到原文件末尾 |
+| `moveTo` | 把 B 会话归到另一个工作目录的绝对路径（改写文件位置与 header `cwd`） |
 
-典型流程：先不带 `cutAt` 跑一次，拿到时间轴后挑 2–3 个候选切点给用户确认，再真拆。
+典型流程：先不带 `cutAt` 跑一次，拿到时间轴后挑 2–3 个候选切点给用户确认，再真拆。`/d-split` 命令列出当前分支时间轴和 `moveTo` 可选的工作目录。
 
 ## 配置
 
@@ -292,24 +294,25 @@ d-split 按切点把会话拆成两个独立的 `.jsonl`：切点及之前是 A 
 
 - 只处理当前分支，不复制其他分支。
 - 拆分后 A/B 是两个新文件，原会话仍在列表里（不删）。
+- 需要已落盘的会话文件；CLI 或未持久化的会话不支持拆分。
 """,
     },
     "en": {
         "tagline": "Split a drifted conversation into two independent sessions at a cut point",
-        "sub": "The original session stays byte-for-byte intact",
+        "sub": "The original session stays intact unless you rename it",
         "body": """
 ## Why
 
 A session runs long and drifts to a new topic. Continuing mixes both contexts; starting fresh loses the earlier thread.
 
-d-split cuts a session into two independent `.jsonl` files at a cut point: everything up to the cut becomes session A, everything after becomes session B. **The original file is untouched**, and both new sessions can continue.
+d-split cuts a session into two independent `.jsonl` files at a cut point: everything up to the cut becomes session A, everything after becomes session B. **The original file is untouched** unless `nameOriginal` is passed, and both new sessions can continue.
 
 ## Why it writes files itself
 
 A session is a tree. `fork_branch` can only produce "root → some path"; it cannot extract "everything after a cut point". So this extension rebuilds both halves along the `parentId` chain:
 
-- A = root .. cut point
-- B = after cut point .. leaf, with the first entry's `parentId` pointing at an injected `custom_message` ("this segment was split off — do not redo completed work")
+- A = root .. cut point, with a leading injected `custom_message` marker
+- B = after cut point .. leaf, with a leading injected `custom_message` marker ("this segment was split off — do not redo completed work")
 
 ## Usage
 
@@ -322,8 +325,10 @@ The model calls the `d_split` tool:
 | `nameA` / `nameB` | Titles for both sessions |
 | `noteB` | Note prepended to B; auto-generated when omitted |
 | `wake` | `both` (default) / `b` / `none` — whether to start them right away |
+| `nameOriginal` | New title for the original session, appended to its file as a `session_info` entry |
+| `moveTo` | Absolute path to move session B into another workspace (rewrites the file location and header `cwd`) |
 
-Typical flow: run once without `cutAt`, offer 2–3 candidate cut points, then split.
+Typical flow: run once without `cutAt`, offer 2–3 candidate cut points, then split. The `/d-split` command lists the current branch timeline and existing workspace directories for `moveTo`.
 
 ## Configuration
 
@@ -339,6 +344,7 @@ Log: `~/.pi/agent/d-split.log`
 
 - Works on the current branch only; other branches are not copied.
 - After splitting, the original session is still listed (not deleted).
+- Requires a persisted session file; CLI or unsaved sessions cannot be split.
 """,
     },
 }
@@ -347,7 +353,7 @@ Log: `~/.pi/agent/d-split.log`
 PKGS["d-usage"] = {
     "zh": {
         "tagline": "为 pi-web 顶部工具栏提供全量用量胶囊与主题自适应弹窗",
-        "sub": "AGY 配额 · Pi 会话/7日总览 · Magpie 渠道 · 零外部定时任务 · 自愈注入 · 无损卸载",
+        "sub": "Magpie 付费订阅余量 · Pi 会话/7日总览 · Magpie 渠道 · 零外部定时任务 · 自愈注入 · 无损卸载",
         "body": """
 ## 它解决什么
 
@@ -356,12 +362,12 @@ PKGS["d-usage"] = {
 d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内置纯 Node 后台采集器，装上即用：
 
 1. **当前会话 & 7 日汇总**：所有 `pi-web` 用户默认可用，实时读当前会话上下文 / Token / 花费 / 缓存命中率，并汇总 7 日趋势。
-2. **AGY 配额**：若本机存在 `agy` CLI（或 `AGY_BIN`），自动启用 5 小时窗口 & 周限额环形进度与重置倒计时。
-3. **Magpie 渠道**：若本机存在 `~/.config/magpie`（或 `MAGPIE_CONFIG_DIR`），自动启用渠道余额预警与 7 日网关吞吐。
+2. **付费订阅余量**：从本地网关 `/v1/magpie/quotas` 读取 Magpie 的付费订阅/套餐余量（各窗口百分比、余额、重置倒计时），失败时回退读取 `~/.config/magpie/quotas.json`。
+3. **Magpie 渠道**：若 `~/.config/magpie`（或 `MAGPIE_CONFIG_DIR`）下存在 Magpie 额度/用量数据，自动启用渠道余额预警与 7 日网关吞吐。
 
 ## 特性
 
-- **零外部依赖采集**：内置纯 Node 定时采集器（60 秒周期，多会话共享文件锁防并发），原子写入 `<pi-web>/public/pi-web-usage-data.json`。
+- **零外部依赖采集**：内置纯 Node 采集器（监听 Magpie 数据目录变化并防抖，多会话共享文件锁防并发），原子写入 `<pi-web>/public/pi-web-usage-data.json`。
 - **双模式自愈注入**：兼容原版 `pi-web` `sw.js` 与已打中文补丁的 `sw.js`（不会干扰 `pi-web-zh` / `d-live`），并在 `pi-web` 升级覆盖产物后于下次启动自动恢复注入。
 - **12 套主题自适应**：样式全部走 `pi-web` CSS 变量（`--bg`、`--bg-panel`、`--text`、`--border`、`--accent`），支持顶栏位置（靠左 / 居中 / 中右）、标准胶囊 / 极简图标、隐藏原生右上角统计，以及移动端自适应排版。
 
@@ -369,7 +375,7 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 
 弹窗把四类用量摊在同一屏，全部自适应浅色 / 深色主题。深色为主展示，浅色版本折叠收纳。
 
-**总览**：AGY 配额环形表盘 + 当前 Pi 会话 + 全平台今日吞吐
+**总览**：付费订阅套餐余量卡片 + 当前 Pi 会话 + 全平台今日吞吐
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
@@ -381,7 +387,7 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
 </p>
 
-**AGY 配额**：5 小时窗口与周限额明细，含重置时间与倒计时
+**订阅余量**：Magpie 付费订阅/套餐各窗口余量、余额、重置时间与倒计时
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
@@ -438,12 +444,13 @@ d-usage 把全量用量做成一枚嵌在 pi-web 顶栏的胶囊和弹窗，内�
 | --- | --- |
 | `PI_WEB_DIR` | 手动指定 `@agegr/pi-web` 安装目录（默认自动探测 `PATH`、全局 `node_modules` 等） |
 | `AGY_BIN` | 手动指定 `agy` CLI 路径（默认查 `~/.local/bin/agy` 与 `PATH`） |
+| `MAGPIE_GATEWAY_URL` | 覆盖 Magpie 网关地址（默认 `http://127.0.0.1:3425`） |
 | `MAGPIE_CONFIG_DIR` | 手动指定 Magpie 配置目录（默认 `~/.config/magpie`） |
 """,
     },
     "en": {
         "tagline": "All-in-one usage pill & theme-adaptive popover for the pi-web top bar",
-        "sub": "AGY quotas · Pi sessions & 7-day summary · Magpie channels · Built-in Node collector · Self-healing · Clean eject",
+        "sub": "Magpie paid subscription quotas · Pi sessions & 7-day summary · Magpie channels · Built-in Node collector · Self-healing · Clean eject",
         "body": """
 ## Why
 
@@ -452,20 +459,20 @@ Checking remaining quota, current context usage, or recent spending during a ses
 d-usage embeds an adaptive usage pill and multi-tab popover directly into the `pi-web` top bar, backed by a built-in pure Node collector:
 
 1. **Pi sessions & 7-day trends**: Works out of the box on any `pi-web` setup for current session tokens, context usage, cost, cache hit rate, and 7-day session totals.
-2. **AGY quotas**: Automatically unlocks 5-hour & weekly quota gauges and reset timers when the `agy` CLI (or `AGY_BIN`) is available.
-3. **Magpie channels**: Automatically unlocks channel balances & 7-day gateway stats when `~/.config/magpie` (or `MAGPIE_CONFIG_DIR`) exists.
+2. **Paid subscription quotas**: Reads Magpie's paid subscription/plan quotas (subscription windows, balances, reset countdowns) from the local gateway `/v1/magpie/quotas`, falling back to `~/.config/magpie/quotas.json`.
+3. **Magpie channels**: Automatically unlocks channel balances & 7-day gateway stats when Magpie quota/usage data exists under `~/.config/magpie` (or `MAGPIE_CONFIG_DIR`).
 
 ## Features
 
-- **Zero external daemon required**: Built-in pure Node collector (60s interval with cross-session lockfile coordination) atomically writes `<pi-web>/public/pi-web-usage-data.json`.
+- **Zero external daemon required**: Built-in pure Node collector (watches Magpie data with debounce, coordinated across sessions by a lockfile) atomically writes `<pi-web>/public/pi-web-usage-data.json`.
 - **Self-healing dual-mode injector**: Works on both vanilla `pi-web` `sw.js` and custom-patched `sw.js` without disturbing existing patches, and re-applies automatically after `pi-web` upgrades.
-- **Theme-native UI**: Uses `pi-web` CSS custom properties (`--bg`, `--bg-panel`, `--text`, `--border`, `--accent`), supporting bar alignment, compact badge mode, optional hiding of the native stats widget, and mobile-friendly layouts.
+- **12-theme adaptive UI**: Uses `pi-web` CSS custom properties (`--bg`, `--bg-panel`, `--text`, `--border`, `--accent`), supporting bar alignment, compact badge mode, optional hiding of the native stats widget, and mobile-friendly layouts.
 
 ## Screenshots
 
 The popover lays out four usage domains on one panel and follows both light and dark themes. Dark is shown by default; light versions are collapsed.
 
-**Overview**: AGY quota dials + the current Pi session + today's platform-wide throughput
+**Overview**: paid subscription quota cards + the current Pi session + today's platform-wide throughput
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/overview-dark-opt.png" alt="d-usage overview dark" width="760">
@@ -477,7 +484,7 @@ The popover lays out four usage domains on one panel and follows both light and 
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/session-dark-opt.png" alt="d-usage session dark" width="760">
 </p>
 
-**AGY quota**: 5-hour window and weekly limit breakdown with reset times and countdowns
+**Subscription quotas**: paid Magpie subscription/plan windows with remaining %, balances, reset times and countdowns
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/DuanZGit/D-Hub/master/docs/shots/d-usage/agy-dark-opt.png" alt="d-usage agy dark" width="760">
@@ -532,8 +539,9 @@ The popover lays out four usage domains on one panel and follows both light and 
 
 | Variable | Description |
 | --- | --- |
-| `PI_WEB_DIR` | Override `@agegr/pi-web` installation directory |
-| `AGY_BIN` | Override path to `agy` CLI |
+| `PI_WEB_DIR` | Override `@agegr/pi-web` installation directory (default: auto-detected from `PATH`, global `node_modules`, etc.) |
+| `AGY_BIN` | Override path to `agy` CLI (default: `~/.local/bin/agy`, then `PATH`) |
+| `MAGPIE_GATEWAY_URL` | Override Magpie gateway base URL (default `http://127.0.0.1:3425`) |
 | `MAGPIE_CONFIG_DIR` | Override Magpie config directory (default `~/.config/magpie`) |
 """,
     },
@@ -570,19 +578,20 @@ GOAL="把 d-reach 的额度计数改成按天" pi
 ## 原理
 
 ```ts
-pi.on("before_agent_start", (event) => goal ? {
-  systemPrompt: `${event.systemPrompt}\\n\\n## 本会话目标\\n${goal}\\n\\n${RULE}`,
-} : undefined);
+pi.on("before_agent_start", (event) => {
+  if (!goal) return;
+  return { systemPrompt: goalGuardBuildPrompt(event.systemPrompt, goal) };
+});
 ```
 
-注入的守则两条：
+系统提示末尾会追加 `## 本会话目标`、目标行和两条守则：
 
-1. 新请求若偏离目标，先用一句话确认再动手（「这偏离了 X：插队做，还是先记成待办？」）
+1. 新请求若偏离目标，先用一句话确认再动手（「这偏离了 X：插队做，还是先记成待办？」），不要默默换题
 2. 每完成一段工作，回头看一眼目标，说清「离目标还差什么」
 
 ## 限制
 
-- 目标保存在扩展的进程内变量里，pi 重启后需要重新 `/goal`；想持久化就用 `GOAL` 环境变量。
+- 目标保存在扩展的进程内变量里，pi 重启后需要重新 `/goal`。`GOAL` 只在启动时提供初始值。
 - 它只负责「让目标每轮可见」，不负责判定目标是否完成。
 """,
     },
@@ -603,7 +612,7 @@ goal-guard pins **what this session must achieve** into the system prompt of eve
 ```
 /goal Migrate the login flow to email codes   # set (rest of the line is the goal)
 /goal                                        # show current goal
-/goal clear                                  # clear
+/goal clear                                  # clear (or 清除)
 ```
 
 For automation, seed it from the environment:
@@ -615,19 +624,20 @@ GOAL="Make d-reach quota counting daily" pi
 ## How
 
 ```ts
-pi.on("before_agent_start", (event) => goal ? {
-  systemPrompt: `${event.systemPrompt}\\n\\n## Session goal\\n${goal}\\n\\n${RULE}`,
-} : undefined);
+pi.on("before_agent_start", (event) => {
+  if (!goal) return;
+  return { systemPrompt: goalGuardBuildPrompt(event.systemPrompt, goal) };
+});
 ```
 
-The two injected rules:
+The prompt is appended with `## 本会话目标`, the goal line, and two rules:
 
-1. If a new request drifts from the goal, confirm in one sentence before acting ("this diverges from X: do it now, or record it as a todo?")
+1. If a new request drifts from the goal, confirm in one sentence before acting ("this diverges from X: do it now, or record it as a todo?"), do not silently switch topics
 2. After each chunk of work, look back at the goal and state what is still missing
 
 ## Limits
 
-- The goal lives in a process variable; after a pi restart you must set it again unless you use `GOAL`.
+- The goal lives in a process variable; after a pi restart you must set it again. `GOAL` only seeds the initial goal at startup.
 - It makes the goal visible every turn; it does not judge whether the goal is met.
 """,
     },
@@ -650,13 +660,13 @@ PKGS["pi-cmd-guard"] = {
 | 规则 | 为什么危险 | 替代写法 |
 | --- | --- | --- |
 | `systemctl restart/stop/kill pi-web` | 掐断其他正在跑的会话，in-flight 轮次全丢 | `d_restart` 工具或 `d-restart` 命令 |
-| `systemctl cat` | unit 里的 `Environment=` 整行带明文 | `systemctl show <unit> -p EnvironmentFiles,ExecStart,User` |
+| `systemctl cat` | unit 里的 `Environment=` 整行带明文 | `systemctl show <unit> -p EnvironmentFiles,ExecStart,WorkingDirectory,User` |
 | `systemctl show ... Environment` | 直接 dump 变量值 | `systemctl show <unit> -p EnvironmentFiles` |
-| 裸 `env` / `printenv` | dump 当前进程全部环境变量 | 只查确定的变量名 |
-| `printenv <敏感名>` | 打印该变量明文 | 用 `safe_inspect` 类工具看存在/长度/哈希 |
-| `cat <密钥文件>` | 文件内容就是明文密钥 | 看权限与哈希，不看值 |
-| 读 `/proc/*/environ` | 进程环境块原始字节 | 同上 |
-| `grep` 全环境 | 命中行把值一起打出来 | 按字段名白名单过滤 |
+| 裸 `env` / `printenv` | dump 当前进程全部环境变量 | `printenv` 接 `cut -d= -f1`（只看变量名） |
+| `printenv <敏感变量名>` | 打印该变量明文 | `safe_inspect action=env`（只列变量名） |
+| `cat <密钥文件>` | 文件内容就是明文密钥 | `safe_inspect action=secret`（存在/长度/sha8） |
+| 读 `/proc/*/environ` | 进程环境块原始字节 | `tr '\\0' '\\n' < /proc/PID/environ` 接 `cut -d= -f1`（只看变量名） |
+| `grep` 全环境 | 命中行把值一起打出来 | 先用 `cut -d= -f1` 只取变量名，再筛 |
 
 ## 用法
 
@@ -667,7 +677,7 @@ PKGS["pi-cmd-guard"] = {
 
 ## 实现
 
-在 `tool_call` 钩子里匹配 bash 命令，返回 `{ block: true, reason, alternative }`，命令根本不会执行。规则表 `RULES` 是一条正则 + 一句原因 + 一个替代写法，加新规则只加一条。
+在 `tool_call` 钩子里匹配 bash 命令，返回 `{ block: true, reason }`，命令根本不会执行。规则在 `native/pi-rust-core/src/pi_cmd_guard.rs`，每条是一条正则 + 一句原因 + 一个替代写法。
 
 ## 限制
 
@@ -681,7 +691,7 @@ PKGS["pi-cmd-guard"] = {
         "body": """
 ## Why
 
-The incident: one `sudo systemctl cat caddy` printed the unit's `Environment=ALI_ACCESS_KEY_SECRET=...` line straight into context. The command succeeded, and the secret went into the transcript.
+The incident (2026-11-05): one `sudo systemctl cat caddy` printed the unit's `Environment=ALI_ACCESS_KEY_SECRET=...` line straight into context. The command succeeded, and the secret went into the transcript.
 
 Masking afterwards is pointless — the value already left. This blocks **before execution**.
 
@@ -690,13 +700,13 @@ Masking afterwards is pointless — the value already left. This blocks **before
 | Rule | Why it is dangerous | Instead |
 | --- | --- | --- |
 | `systemctl restart/stop/kill pi-web` | Kills other running sessions and in-flight turns | `d_restart` tool or `d-restart` |
-| `systemctl cat` | Prints `Environment=` with plaintext values | `systemctl show <unit> -p EnvironmentFiles,ExecStart,User` |
+| `systemctl cat` | Prints `Environment=` with plaintext values | `systemctl show <unit> -p EnvironmentFiles,ExecStart,WorkingDirectory,User` |
 | `systemctl show ... Environment` | Dumps variable values | `systemctl show <unit> -p EnvironmentFiles` |
-| bare `env` / `printenv` | Dumps the whole process environment | Ask for one variable by name |
-| `printenv <secret>` | Prints that value | Inspect existence / length / hash |
-| `cat <secret file>` | The file *is* the secret | Check permissions and hash |
-| Reading `/proc/*/environ` | Raw process environment bytes | Same as above |
-| `grep` over the environment | Matching lines carry the values | Filter by allowlisted field names |
+| bare `env` / `printenv` | Dumps the whole process environment | `printenv` piped to `cut -d= -f1` (names only) |
+| `printenv <secret-like var>` | Prints that value | `safe_inspect action=env` (lists variable names only) |
+| `cat <secret file>` | The file *is* the secret | `safe_inspect action=secret` (existence, length, sha8) |
+| Reading `/proc/*/environ` | Raw process environment bytes | `tr '\\0' '\\n' < /proc/PID/environ` piped to `cut -d= -f1` (names only) |
+| `grep` over the environment | Matching lines carry the values | `cut -d= -f1` first, then filter variable names |
 
 ## Usage
 
@@ -707,7 +717,7 @@ Enabled on install, nothing to configure.
 
 ## How
 
-A `tool_call` hook matches bash commands and returns `{ block: true, reason, alternative }`, so the command never runs. `RULES` is one regex + one reason + one alternative per entry — adding a rule is one object.
+A `tool_call` hook matches bash commands and returns `{ block: true, reason }`, so the command never runs. Rules live in `native/pi-rust-core/src/pi_cmd_guard.rs`: one regex, one reason, and one alternative per entry.
 
 ## Limits
 
@@ -729,7 +739,7 @@ pi-web 的本地改动（完成通知显示项目名与会话名、界面文案�
 
 ## 它做什么
 
-只做一件事：扩展加载时跑一次 `apply.py`。
+只做一件事：扩展加载时跑一次 `apply.py`，两次运行至少间隔 `PI_WEB_PATCH_INTERVAL_H` 小时。
 
 - 所有改动登记在 `~/.pi/agent/.cn-patches/patches.json`
 - `apply.py` 负责重放，**幂等**：已应用的跳过，只有被升级冲掉的才写回
@@ -777,7 +787,7 @@ Local pi-web changes (project and session names in completion notifications, UI 
 
 ## What it does
 
-One thing: run `apply.py` when the extension loads.
+One thing: run `apply.py` when the extension loads, at most once per `PI_WEB_PATCH_INTERVAL_H` hours.
 
 - All changes are registered in `~/.pi/agent/.cn-patches/patches.json`
 - `apply.py` replays them and is **idempotent**: applied patches are skipped; only ones wiped by an upgrade are written back
@@ -841,9 +851,9 @@ pi 的技能目录常驻系统提示。本机 82 个技能全部摊开约 21,164
 | 参数 | 说明 |
 | --- | --- |
 | `query` | 任务描述或关键词；省略则列出全部技能名 |
-| `limit` | 返回条数，默认 8 |
+| `limit` | 返回条数，默认 8，限制在 1–30（省略 `query` 时忽略） |
 
-返回 `name` / `description` / SKILL.md 绝对路径。模型拿到路径后用 `read` 读正文再决定，所以路径是必返回字段。
+命中的结果包含 `name` / `description` / SKILL.md 绝对路径；省略 `query` 时按来源分组列出全部技能名；一条都没命中时退回列出全部技能及路径。模型拿到路径后用 `read` 读正文再决定，所以路径是必返回字段。
 
 ## 三条设计约束
 
@@ -855,8 +865,9 @@ pi 的技能目录常驻系统提示。本机 82 个技能全部摊开约 21,164
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `PI_AGENT_DIR` | `~/.pi/agent` | 技能根目录 |
-| `DESC_MAX` | `200` | 描述截断长度 |
+| `PI_AGENT_DIR` | `~/.pi/agent` | agent 目录；提供用户级与包内技能根目录 |
+
+描述截断长度固定为 200 字符（`index.ts` 里的 `DESC_MAX`）。
 
 ## 与 ask-me 技能的关系
 
@@ -885,9 +896,9 @@ The model calls `skill_search`:
 | Parameter | Meaning |
 | --- | --- |
 | `query` | Task description or keywords; omit to list every skill name |
-| `limit` | Results to return, default 8 |
+| `limit` | Results to return, default 8, clamped to 1–30 (ignored when `query` is omitted) |
 
-Returns `name` / `description` / absolute SKILL.md path. The model reads the body with `read` before deciding, so `path` is mandatory.
+Matched results include `name`, `description`, and the absolute SKILL.md path. With `query` omitted, it returns every skill name grouped by source; if nothing matches, it falls back to listing all skills with paths. The model reads the body with `read` before deciding, so `path` is mandatory.
 
 ## Three design constraints
 
@@ -899,8 +910,9 @@ Returns `name` / `description` / absolute SKILL.md path. The model reads the bod
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PI_AGENT_DIR` | `~/.pi/agent` | Skill root |
-| `DESC_MAX` | `200` | Description truncation length |
+| `PI_AGENT_DIR` | `~/.pi/agent` | Agent dir; supplies user and package skill roots |
+
+Description truncation is fixed at 200 characters (`DESC_MAX` in `index.ts`).
 
 ## Relation to ask-me
 
@@ -923,19 +935,19 @@ pi 的技能是渐进披露：系统提示里只有 name + description，正文�
 
 ## 两层防线
 
-**层 1 — 软注入**：`before_agent_start` 里检测触发词，命中就往本轮注入一条不显示的提醒（「这个任务该走 d-reach，先读 SKILL.md」）。
+**层 1 — 软注入**：`before_agent_start` 里检测触发词，命中就往本轮注入一条不显示的提醒（「这个任务该走 d-reach，先读 SKILL.md」）。技能已在系统提示里加载则跳过；每个技能每会话最多提醒 5 次。
 
-**层 2 — 硬门禁**：`tool_call` 里拦住内置 `web_search` / `fetch_content`。本会话没读过对应 SKILL.md 就不放行，并给出该读哪个文件。
+**层 2 — 硬门禁**：`tool_call` 里拦住内置 `web_search` / `fetch_content`。本会话还没出现带对应 SKILL.md 路径的工具调用就不放行，并给出该读哪个文件。`session_start` 时清除已读状态。
 
 ## 层 2 刻意做窄
 
 1. **只拦这两个内置工具，不碰 bash**。日常 `curl` 全走 bash，拦它需要域名白名单那种易错设计。
-2. **本地资源不拦**：输入里没有 `http(s)://` 就放行（`file://`、本地图片/视频）。
-3. **逃生舱**：任一输入字段带 `#d-reach:allow` 即放行（需先向用户说明理由）；或 `PI_SKILL_TRIGGER_GATE=off` 整层关掉。
+2. **本地资源豁免只针对 `fetch_content`**：输入里没有 `http(s)://` 就放行（`file://`、本地图片/视频）；`web_search` 始终受门禁。
+3. **逃生舱**：任一输入字段带 `#d-reach:allow` 即放行（需先向用户说明理由）；或把 `PI_SKILL_TRIGGER_GATE` 设为 `off` / `1` / `true` / `no` / `disabled` 整层关掉。
 
 ## 扩展新技能
 
-往 `RULES` 加一条即可，软注入与硬门禁共用同一张表：
+往 `RULES` 加一条用于软注入。硬门禁在任一规则的 SKILL.md 被读过之前拦住 `web_search` / `fetch_content`，拦截文案里引用 `RULES[0]`：
 
 ```ts
 {
@@ -964,19 +976,19 @@ A real miss: the user said "go look this up across the web", and the assistant c
 
 ## Two layers
 
-**Layer 1 — soft injection**: `before_agent_start` matches trigger phrases and injects an invisible reminder for this turn ("this task should go through d-reach; read its SKILL.md first").
+**Layer 1 — soft injection**: `before_agent_start` matches trigger phrases and injects an invisible reminder for this turn ("this task should go through d-reach; read its SKILL.md first"). It skips skills already loaded in the system prompt and caps reminders at 5 per skill per session.
 
-**Layer 2 — hard gate**: `tool_call` blocks the built-in `web_search` / `fetch_content` until the matching SKILL.md has been read in this session, and names the file to read.
+**Layer 2 — hard gate**: `tool_call` blocks the built-in `web_search` / `fetch_content` until a tool call carrying the matching SKILL.md path has started in this session, and names the file to read. Read state resets on `session_start`.
 
 ## Layer 2 is deliberately narrow
 
 1. **Only those two built-in tools; bash untouched.** Daily `curl` runs through bash, and gating it would need an error-prone domain allowlist.
-2. **Local resources pass**: input without `http(s)://` is allowed (`file://`, local images and videos).
-3. **Escape hatch**: any input field containing `#d-reach:allow` passes (explain to the user first); or `PI_SKILL_TRIGGER_GATE=off` disables the layer.
+2. **Local resources pass for `fetch_content`**: input without `http(s)://` is allowed (`file://`, local images and videos); `web_search` is always gated.
+3. **Escape hatch**: any input field containing `#d-reach:allow` passes (explain to the user first); or `PI_SKILL_TRIGGER_GATE` set to `off` / `1` / `true` / `no` / `disabled` disables the layer.
 
 ## Adding a skill
 
-Add one entry to `RULES`; both layers read the same table:
+Add one entry to `RULES` for soft injection. The hard gate blocks `web_search` / `fetch_content` until any rule's SKILL.md has been read and cites `RULES[0]` in its message:
 
 ```ts
 {
@@ -1008,10 +1020,10 @@ sol-pi 的 observation-pack 会把大块工具输出折成占位符，省下大�
 这个扩展把 ledger 汇总成一条常驻状态：
 
 ```
-⚡SoL 省 36M tok · 22 包
+· ⚡SoL 省 36M tok（22 包）
 ```
 
-想看明细就用 `/sol`：包数、累计避免量、金额区间、Top 包。
+想看明细就用 `/sol`：包数、累计避免量、按输入价与缓存价分别估算的金额、Top 5 包。
 
 ## 数据源
 
@@ -1025,7 +1037,7 @@ sol-pi 的 observation-pack 会把大块工具输出折成占位符，省下大�
 
 - **事件驱动，不设定时器**：跟着会话事件刷新，避免空转
 - **只在同步阶段读缓存**：不 `await`，防止会话重载后 `ctx` 失效
-- **（size, mtime）缓存**：ledger 没变就不重新解析
+- **（size, mtime）缓存**：ledger 没变就不重新读取
 - **异常静默**：统计失败不影响会话
 
 ## 用法
@@ -1049,10 +1061,10 @@ sol-pi's observation-pack folds large tool outputs into placeholders and saves a
 This extension aggregates the ledger into one always-on status line:
 
 ```
-⚡SoL saved 36M tok · 22 packs
+· ⚡SoL 省 36M tok（22 包）
 ```
 
-`/sol` shows details: pack count, cumulative savings, cost range, top packs.
+`/sol` shows details: pack count, cumulative tokens avoided, cost estimates at input and cache prices, and the top 5 packs.
 
 ## Data source
 
@@ -1066,7 +1078,7 @@ In rows with `event=placeholder`, `removedTokens` is what that request avoided s
 
 - **Event-driven, no timers** — refreshes on session events, never idles
 - **Reads cache only in sync phases** — no `await`, so a reloaded session cannot leave a stale `ctx`
-- **(size, mtime) cache** — an unchanged ledger is not re-parsed
+- **(size, mtime) cache** — an unchanged ledger is not re-read
 - **Silent on failure** — stats never break a session
 
 ## Usage
@@ -1100,7 +1112,7 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 3. 等几秒，让触发重启的那个回复先落到磁盘
 4. 重启服务
 5. 轮询端口直到服务真的起来
-6. 给每个会话发一条「继续」指令，让它自己往下跑。子代理不单独续跑——它的驱动者是父会话里那个已被打断的 Agent 工具调用
+6. 给每个会话发一条「继续」指令，让它自己往下跑；如果带了重启原因，原因会写进这条通知。子代理不单独续跑——它的驱动者是父会话里那个已被打断的 Agent 工具调用
 7. 补回被打断的 `toolCall`（补一条 `isError` 的 `toolResult`），父会话和刚中断的子代理会话文件都会修，避免重放时模型报 400
 
 守护进程用 `systemd-run --user` 派发到独立 unit，否则重启 pi-web 会把它自己一起掐死。
@@ -1111,15 +1123,15 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 
 | 方式 | 用法 |
 | --- | --- |
-| Agent 工具 | 模型自己调 `d_restart`（改完插件让它重启时） |
-| 斜杠命令 | `/d-restart`（简写 `/restart`） |
-| 命令行 | `d-restart`，或 `node <包目录>/scripts/d-restart.mjs` |
+| Agent 工具 | 模型自己调 `d_restart`（改完插件让它重启时，传 `reason` 让恢复的会话知道原因） |
+| 斜杠命令 | `/d-restart [原因]`（简写 `/restart`） |
+| 命令行 | `node <包目录>/scripts/d-restart.mjs`，或 PATH 上的 `d-restart` 包装脚本 |
 
 命令行参数：
 
 ```bash
-d-restart.mjs --delay 3 --caller <sessionId>
-d-restart.mjs --dry-run        # 只看当前有几个忙碌会话，不重启
+node <包目录>/scripts/d-restart.mjs --delay 3 --caller <sessionId> --reason "更新插件"
+node <包目录>/scripts/d-restart.mjs --dry-run        # 只看当前有几个忙碌会话，不重启
 ```
 
 ## 配置
@@ -1142,7 +1154,7 @@ export PI_WEB_PORT=30142
 ## 限制
 
 - **Linux + systemd user** 是默认路径。macOS 没有 systemd，靠 `PI_WEB_RESTART_CMD` 兜底，但守护进程只能是普通 detached 进程，重启命令若把整个进程树带走就失效。
-- 依赖 pi-web 的 `/api/agent/running` 与 `/api/agent/:id` 接口，纯 CLI 模式用不上。
+- 依赖 pi-web 的 `/api/agent/running` 与 `/api/agent/:id` 接口。
 - 快照只存会话 ID 和 session 文件路径，不存对话内容——内容本来就在 session 文件里。
 
 ## 排障
@@ -1153,9 +1165,10 @@ tail -f /tmp/piweb-safe-restart.log
 
 常见失败：
 
-- `共扫描到 0 个正在忙碌的会话` —— 端口探错了，或会话在重启前就结束了
+- `共扫描到 0 个正在忙碌的会话` —— 扫描时没有会话在跑任务，重启继续但不会恢复任何会话
+- `扫描运行中会话失败，取消重启以保全任务` —— pi-web 接口不可达或返回异常，检查端口和 `systemctl --user status pi-web`
 - `超时 60s 未能探测到 pi-web 恢复就绪` —— 服务没起来，先手动 `systemctl --user status pi-web`
-- `恢复会话 ... 失败` —— 会话文件被删了或 ID 对不上
+- `会话 ... 探活 15s 仍不可用` 或 `恢复下发最终失败` —— 会话重启后没响应，或下发重试 3 次仍失败；快照保留供排查
 """,
     },
     "en": {
@@ -1175,7 +1188,7 @@ d-restart turns that into a lossless handoff: **snapshot before, resume after**.
 3. Waits a few seconds so the reply that triggered the restart lands on disk
 4. Restarts the service
 5. Polls the port until it is actually up
-6. Sends each session a "continue" instruction so it keeps going. Subagents are not resumed on their own — their driver is the now-interrupted Agent tool call in the parent session
+6. Sends each session a "continue" instruction so it keeps going, including the restart reason when one was supplied. Subagents are not resumed on their own — their driver is the now-interrupted Agent tool call in the parent session
 7. Repairs interrupted `toolCall`s (adds an `isError` `toolResult`), for both parent sessions and the subagent session files killed by the restart, so replay does not 400
 
 The supervisor is dispatched with `systemd-run --user` into its own unit; otherwise restarting pi-web would kill it too.
@@ -1186,15 +1199,15 @@ Three triggers, same effect:
 
 | Way | How |
 | --- | --- |
-| Agent tool | The model calls `d_restart` |
-| Slash command | `/d-restart` (alias `/restart`) |
-| CLI | `d-restart`, or `node <package>/scripts/d-restart.mjs` |
+| Agent tool | The model calls `d_restart` (pass `reason` so resumed sessions learn why) |
+| Slash command | `/d-restart [reason]` (alias `/restart`) |
+| CLI | `node <package>/scripts/d-restart.mjs`, or a `d-restart` wrapper on PATH |
 
 CLI flags:
 
 ```bash
-d-restart.mjs --delay 3 --caller <sessionId>
-d-restart.mjs --dry-run        # list busy sessions without restarting
+node <package>/scripts/d-restart.mjs --delay 3 --caller <sessionId> --reason "plugin update"
+node <package>/scripts/d-restart.mjs --dry-run        # list busy sessions without restarting
 ```
 
 ## Configuration
@@ -1217,7 +1230,7 @@ export PI_WEB_PORT=30142
 ## Limits
 
 - **Linux + systemd user** is the default path. macOS has no systemd and falls back to `PI_WEB_RESTART_CMD`, where the supervisor is an ordinary detached process — if the restart command takes the whole process tree down, it dies too.
-- Depends on pi-web's `/api/agent/running` and `/api/agent/:id`; nothing to do in pure CLI.
+- Depends on pi-web's `/api/agent/running` and `/api/agent/:id` endpoints.
 - The snapshot stores session IDs and file paths only — content already lives in the session files.
 
 ## Troubleshooting
@@ -1228,9 +1241,10 @@ tail -f /tmp/piweb-safe-restart.log
 
 Common failures:
 
-- `scanned 0 busy sessions` — wrong port, or sessions ended before the restart
-- `timed out after 60s waiting for pi-web` — service did not come up; check `systemctl --user status pi-web`
-- `resume session ... failed` — session file removed or ID mismatch
+- `共扫描到 0 个正在忙碌的会话` — no session was running a task when scanned; the restart proceeds without resuming anything
+- `扫描运行中会话失败，取消重启以保全任务` — pi-web's API is unreachable or returned an error; check the port and `systemctl --user status pi-web`
+- `超时 60s 未能探测到 pi-web 恢复就绪` — service did not come up; check `systemctl --user status pi-web`
+- `会话 ... 探活 15s 仍不可用` or `恢复下发最终失败` — the session did not respond after restart or delivery failed after 3 retries; the snapshot is kept for inspection
 """,
     },
 }
@@ -1256,7 +1270,7 @@ webshare 走自建的 `share.duanz.xin`：不限文件大小，会话 JSONL 会�
 /webshare --rm <token>    # 删掉某个分享（token 或完整链接都行）
 ```
 
-`/pshare` 是同名别名。
+`/pshare` 是它的别名。
 
 ## 依赖
 

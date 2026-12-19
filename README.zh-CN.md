@@ -23,8 +23,6 @@
 
 不用再从十几个仓库里找某个小工具。这里是我给自己搭的一堆东西：让会话有名字的扩展、防止命令炸机器的守卫、把思考过程推到界面上的浮层、顶栏的用量面板，以及几十个 SKILL.md。
 
-写这些的出发点很朴素 —— 每天用 agent 干活时遇到的具体麻烦，顺手就修了。
-
 ## 30 秒上手
 
 ```bash
@@ -92,12 +90,13 @@ cp -r ~/projects/D-Hub/skills/ask-me ~/.pi/agent/skills/
 | 扩展 | 解决什么 | 钩子 |
 |---|---|---|
 | [d-effort](extensions/d-effort/) | 按当前模型声明的档位自动选择推理强度；Pi 走 Magpie 时由 Magpie 单独判档 | `before_agent_start` / 命令 `/effort` |
+| [d-deck](extensions/d-deck/) | 把要拍板的选择渲染成交互式 HTML 决策台，可用 `d_deck` 工具或简写稿生成 | 工具 `d_deck` | / 命令 `/effort` |
 | [d-usage](extensions/d-usage/) | pi-web 顶栏全量用量胶囊与主题自适应弹窗：AGY 配额、Pi 会话/7 日总览、Magpie 渠道额度与预警，自带采集器 | `agent_start` / 命令 `/usage-panel` |
 | [auto-name](extensions/auto-name/) | 会话第一句话就自动命名。这样完成通知弹出来时，你能看出**是哪个会话**跑完了 | `agent_start` |
 | [pi-web-patch-keeper](extensions/pi-web-patch-keeper/) | pi-web 升级会覆盖我改过的本地补丁，这个扩展在启动时把它们重新打上，并提示重启 | 加载时 |
 | [pi-cmd-guard](extensions/pi-cmd-guard/) | 拦住会毁东西的命令：`cat .env`、裸 `env`、`systemctl restart pi-web` | `tool_call` |
 | [d-split](extensions/d-split/) | 会话聊偏了就按切点拆成两个独立会话，原会话一个字不动 | 工具 `d_split` |
-| [d-live](extensions/d-live/) | 把思考和工具调用实时改写成「内心独白」，经本地 SSE 推到界面顶部浮层 | `thinking_delta` |
+| [d-live](extensions/d-live/) | 把思考和工具调用实时改写成「内心独白」，经本地 SSE 推到界面顶部浮层 | `message_update` / `tool_execution_start` |
 | [goal-guard](extensions/goal-guard/) | `/goal 一句话` 把本次目标钉进系统提示，防止聊着聊着跑题 | 命令 |
 | [skill-search](extensions/skill-search/) | 搜本机全部技能，返回该用哪个 + `SKILL.md` 路径 | 工具 |
 | [skill-trigger](extensions/skill-trigger/) | 按任务内容自动匹配技能，省掉手动挑的一步 | 会话开始 |
@@ -142,6 +141,9 @@ d-restart --dry-run        # 只看会动哪些会话
 | [video-watch](skills/video-watch/) | 把视频压成带时间码的宫格图，真正“看”画面 |
 | [coffee](skills/coffee/) | 萃取追踪、设备标定与排障，以及 coffee.duanz.xin 咖啡工坊 PWA 的部署 |
 | [lieflat-less-ai-tone](skills/lieflat-less-ai-tone/) | 按规则改写文字里的 AI 痕迹 |
+| [write-prose](skills/write-prose/) | 代码仓库写作规范：注释 / README / prompt / 报错只写契约，删思维链残留 |
+| [agy-delegate](skills/agy-delegate/) | 把活交给本机 Antigravity CLI（`agy`）跑，用 Google AI Pro 会员额度而不是 pi 额度 |
+| [huashu-flash](skills/huashu-flash/) | 给网站或 App 提速：定义「打开到能用」、测基线、找可数的指标再逐步提速 |
 | [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | 图解与科技图表 |
 | [handoff](skills/handoff/) | 把当前会话压成交接文档给下一个 agent |
 | [trip-planner](skills/trip-planner/) · [jianhao-travel-planner](skills/jianhao-travel-planner/) | 国内多日游行程规划 |

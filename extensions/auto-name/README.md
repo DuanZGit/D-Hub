@@ -26,7 +26,7 @@ This extension grows titles on its own, in two tiers:
 1. **Free naming** — when the agent starts and the session has no title, take the first 24 characters of the first user message. The sidebar and completion notifications become readable immediately. The first `agent_start` often cannot see the session entries yet, so it also retries once when the turn settles, which covers sessions that end after a single message.
 2. **Model refinement** — after each completed turn, if at least 3 new user messages appeared since the last naming, call pi-web's `POST /api/sessions/:id/auto-name` to regenerate.
 
-State the last naming per session, so it never calls a model every turn.
+The user-message count and last naming time are stored per session in the state file, so it does not call a model every turn.
 
 ## Three rules
 

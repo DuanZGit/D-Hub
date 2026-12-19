@@ -32,7 +32,7 @@ webshare 走自建的 `share.duanz.xin`：不限文件大小，会话 JSONL 会�
 /webshare --rm <token>    # 删掉某个分享（token 或完整链接都行）
 ```
 
-`/pshare` 是同名别名。
+`/pshare` 是它的别名。
 
 ## 依赖
 

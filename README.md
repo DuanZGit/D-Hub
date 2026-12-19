@@ -23,8 +23,6 @@
 
 Stop hunting through a dozen repos for one small tool. This is the collection I built for myself: an extension that names your sessions, a guard that keeps destructive commands from running, a floating layer that narrates the agent's thinking, a top-bar usage panel, and dozens of `SKILL.md` files.
 
-These started from something simple — a concrete annoyance while working with an agent every day, fixed on the spot.
-
 ## 30-second start
 
 ```bash
@@ -92,12 +90,13 @@ Each extension fixes one concrete problem, independently — install only what y
 | Extension | Problem it solves | Hook |
 |---|---|---|
 | [d-effort](extensions/d-effort/) | Selects reasoning levels from the active model's declared capabilities; Magpie-routed Pi requests remain Magpie-owned | `before_agent_start` / command `/effort` |
+| [d-deck](extensions/d-deck/) | Render choices that need a decision as an interactive HTML deck, from the `d_deck` tool or a shorthand draft | Tool `d_deck` |
 | [d-usage](extensions/d-usage/) | All-in-one usage pill and theme-adaptive popover for the pi-web top bar: AGY quotas, Pi session / 7-day totals, Magpie channel quotas and warnings, with a built-in collector | `agent_start` / command `/usage-panel` |
 | [auto-name](extensions/auto-name/) | Names a session from its first sentence. When a completion notification pops up, you can actually tell **which session** finished | `agent_start` |
 | [pi-web-patch-keeper](extensions/pi-web-patch-keeper/) | A pi-web upgrade overwrites my local patches; this extension replays them on load and prompts a restart | On load |
 | [pi-cmd-guard](extensions/pi-cmd-guard/) | Blocks commands that would wreck things: `cat .env`, bare `env`, `systemctl restart pi-web` | `tool_call` |
 | [d-split](extensions/d-split/) | When a conversation drifts, split it into two independent sessions at a cut point — the original doesn't change by a single byte | Tool `d_split` |
-| [d-live](extensions/d-live/) | Rewrites thinking and tool calls into an "inner monologue", pushed over local SSE to a floating strip at the top of the UI | `thinking_delta` |
+| [d-live](extensions/d-live/) | Rewrites thinking and tool calls into an "inner monologue", pushed over local SSE to a floating strip at the top of the UI | `message_update` / `tool_execution_start` |
 | [goal-guard](extensions/goal-guard/) | `/goal <one line>` pins this session's goal into the system prompt, so long sessions don't wander off | Command |
 | [skill-search](extensions/skill-search/) | Look up all local skills and get back which one fits plus its `SKILL.md` path | Tool |
 | [skill-trigger](extensions/skill-trigger/) | Match a skill to the task automatically, skipping the manual pick | Session start |
@@ -142,6 +141,9 @@ Once installed there's a matching agent tool — no terminal switch needed.
 | [video-watch](skills/video-watch/) | Compress a video into a timestamped grid so the model can actually "see" the frames |
 | [coffee](skills/coffee/) | Extraction tracking, calibration and troubleshooting, plus deployment of the coffee.duanz.xin PWA |
 | [lieflat-less-ai-tone](skills/lieflat-less-ai-tone/) | Rewrite text to remove AI tells, by rule |
+| [write-prose](skills/write-prose/) | Code-repo prose standard: comments, READMEs, prompts and error messages state contracts only; strip process narration |
+| [agy-delegate](skills/agy-delegate/) | Hand a task to the local Antigravity CLI (`agy`), spending Google AI Pro quota instead of the pi model quota |
+| [huashu-flash](skills/huashu-flash/) | Make a site or app load faster: define "usable", measure a baseline, tie metrics to felt speed, then speed it up |
 | [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | Diagrams and tech charts |
 | [handoff](skills/handoff/) | Compress the current session into a handoff doc for the next agent |
 | [trip-planner](skills/trip-planner/) · [jianhao-travel-planner](skills/jianhao-travel-planner/) | Multi-day domestic trip planning |
