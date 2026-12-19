@@ -133,8 +133,7 @@ Once installed there's a matching agent tool — no terminal switch needed.
 | [ask-me](skills/ask-me/) | Not sure which skill fits? Lists candidates for the current task |
 | [d-showme](skills/d-showme/) | The explanation ladder plus one-page sheet rendering and document reading pages |
 | [d-deck](skills/d-deck/) | Interactive decision deck HTML from a shorthand draft or the `d_deck` tool |
-| [code-archaeology](skills/code-archaeology/) | Dig through Git history before writing code; separate intentional design, legacy cruft and dead problems |
-| [ponytail](skills/ponytail/) | The laziest thing that still works; with `-audit`/`-debt`/`-gain`/`-help`/`-review` |
+| [ponytail](skills/ponytail/) | The laziest thing that still works; modes `lite`/`full`/`ultra` |
 | [DK](skills/DK/) | Everyday decisions: cooking, nutrition, home appliances and gadgets |
 | [gushen](skills/gushen/) | Daily orders + research Q&A |
 | [teardown](skills/teardown/) | Turn a real machine into a disassemblable 3D interactive manual |
@@ -145,10 +144,8 @@ Once installed there's a matching agent tool — no terminal switch needed.
 | [agy-delegate](skills/agy-delegate/) | Hand a task to the local Antigravity CLI (`agy`), spending Google AI Pro quota instead of the pi model quota |
 | [huashu-flash](skills/huashu-flash/) | Make a site or app load faster: define "usable", measure a baseline, tie metrics to felt speed, then speed it up |
 | [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | Diagrams and tech charts |
-| [handoff](skills/handoff/) | Compress the current session into a handoff doc for the next agent |
-| [trip-planner](skills/trip-planner/) · [jianhao-travel-planner](skills/jianhao-travel-planner/) | Multi-day domestic trip planning |
-| [magpie-quota](skills/magpie-quota/) · [magpie-setup](skills/magpie-setup/) | Subscription quota lookup and setup |
-| [agnes-multimodal](skills/agnes-multimodal/) | Image/video generation routing for Agnes |
+| [trip-planner](skills/trip-planner/) | Multi-day domestic trip planning |
+| [magpie-quota](skills/magpie-quota/) | Subscription quota lookup |
 | [ui-ux-pro-max](skills/ui-ux-pro-max/) · [taste](skills/taste/) | UI and aesthetic judgement |
 | [travel-photo-abstraction](skills/travel-photo-abstraction/) | Abstracting travel photos |
 

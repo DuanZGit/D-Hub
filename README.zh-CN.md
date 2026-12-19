@@ -133,8 +133,7 @@ d-restart --dry-run        # 只看会动哪些会话
 | [ask-me](skills/ask-me/) | 不确定用哪个技能时，让它按当前任务列清单 |
 | [d-showme](skills/d-showme/) | 解释的形态阶梯 + 一页纸排版 + 文档阅读页 |
 | [d-deck](skills/d-deck/) | 交互式决策台 HTML（简写稿或 `d_deck` 工具） |
-| [code-archaeology](skills/code-archaeology/) | 写码前挖 Git 历史，分清「有意设计 / 历史遗留 / 已失效问题」 |
-| [ponytail](skills/ponytail/) | 最懒但能跑通的方案；附 `-audit`/`-debt`/`-gain`/`-help`/`-review` |
+| [ponytail](skills/ponytail/) | 最懒但能跑通的方案；三档 `lite`/`full`/`ultra` |
 | [DK](skills/DK/) | 做菜、营养、家电数码的日常决策 |
 | [gushen](skills/gushen/) | 每日挂单 + 投研问答 |
 | [teardown](skills/teardown/) | 把真实机械做成可拆解的 3D 交互说明书 |
@@ -145,10 +144,8 @@ d-restart --dry-run        # 只看会动哪些会话
 | [agy-delegate](skills/agy-delegate/) | 把活交给本机 Antigravity CLI（`agy`）跑，用 Google AI Pro 会员额度而不是 pi 额度 |
 | [huashu-flash](skills/huashu-flash/) | 给网站或 App 提速：定义「打开到能用」、测基线、找可数的指标再逐步提速 |
 | [svg-diagram](skills/svg-diagram/) · [fireworks-tech-graph](skills/fireworks-tech-graph/) | 图解与科技图表 |
-| [handoff](skills/handoff/) | 把当前会话压成交接文档给下一个 agent |
-| [trip-planner](skills/trip-planner/) · [jianhao-travel-planner](skills/jianhao-travel-planner/) | 国内多日游行程规划 |
-| [magpie-quota](skills/magpie-quota/) · [magpie-setup](skills/magpie-setup/) | 订阅额度查询与配置 |
-| [agnes-multimodal](skills/agnes-multimodal/) | Agnes 出图 / 出片的调用路由 |
+| [trip-planner](skills/trip-planner/) | 国内多日游行程规划 |
+| [magpie-quota](skills/magpie-quota/) | 订阅额度查询 |
 | [ui-ux-pro-max](skills/ui-ux-pro-max/) · [taste](skills/taste/) | 界面设计与审美把关 |
 | [travel-photo-abstraction](skills/travel-photo-abstraction/) | 旅行照片抽象化处理 |
 
