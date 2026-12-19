@@ -232,7 +232,8 @@ export default function dDeck(pi: ExtensionAPI) {
 			const linkLine = `回复时只给决策台的 Markdown 链接，如 [打开决策台](${outPath}) ，不要写裸路径或反引号包裹的路径；等用户选择确认后再动手。`;
 			const tail = stdout.trim() ? `\n${stdout.trim()}` : "";
 
-			// pi-web：把决策台搬进对话内卡片，用户在卡片上点按钮直接把提示词填进输入框或直接发送
+			// pi-web：把决策台搬进对话内卡片。不阻塞等待卡片：工具立即返回，
+			// 用户在卡片上操作后再把结果填进输入框或作为用户消息送回会话。
 			const canCard =
 				isPiWebHost() &&
 				Boolean(ctx) &&
@@ -240,58 +241,59 @@ export default function dDeck(pi: ExtensionAPI) {
 				(ctx as any).mode === "tui" &&
 				typeof (ctx as any).ui?.custom === "function";
 			if (canCard) {
-				let choice: unknown;
-				try {
-					choice = await (ctx as any).ui.custom((_tui: any, _theme: any, _kb: any, done: (v?: string) => void) => {
+				const ui = (ctx as any).ui;
+				const choicePromise: Promise<unknown> = ui.custom(
+					(_tui: any, _theme: any, _kb: any, done: (v?: string) => void) => {
 						try {
 							(pi as any).events?.emit("pi-web/v1/claim-ui", { toolCallId: _toolCallId });
 						} catch {}
 						return fallbackDeckComponent(outPath, done);
-					});
-				} catch {}
-
-				let picked: { action?: string; prompt?: string } | null = null;
-				if (typeof choice === "string" && choice) {
-					try {
-						picked = JSON.parse(choice);
-					} catch {
-						picked = { action: "send", prompt: choice };
-					}
-				}
-				if (picked && picked.action === "fill" && picked.prompt) {
-					const setText = (ctx as any).ui?.setEditorText;
-					if (typeof setText === "function") {
-						setText.call(ctx.ui, picked.prompt);
-						return {
-							content: [
-								{
-									type: "text",
-									text:
-										`${summaryLine}\n` +
-										"用户已在决策台卡片上点「填入输入框」：提示词已经填进对话框，用户会自己确认后发送。\n" +
-										"简短确认一句（例如「已填入对话框」），不要重复输出提示词全文。" +
-										`回复末尾附一行全屏链接：[全屏打开决策台](${outPath})（对话内卡片高度被 pi-web 限在 720px，想看全屏用这个链接）。` +
-										tail,
-								},
-							],
-							details: { ...baseDetails, action: "fill", filled: true },
-						};
-					}
-					picked.action = "send";
-				}
-				if (picked && picked.action === "send" && picked.prompt) {
-					return {
-						content: [
-							{
-								type: "text",
-								text:
+					},
+				);
+				Promise.resolve(choicePromise)
+					.then((choice) => {
+						let picked: { action?: string; prompt?: string } | null = null;
+						if (typeof choice === "string" && choice) {
+							try {
+								picked = JSON.parse(choice);
+							} catch {
+								picked = { action: "send", prompt: choice };
+							}
+						}
+						if (!picked || !picked.prompt) return;
+						if (picked.action === "fill") {
+							const setText = ui.setEditorText;
+							if (typeof setText === "function") {
+								try {
+									setText.call(ui, picked.prompt);
+									return;
+								} catch {}
+							}
+							picked.action = "send";
+						}
+						if (picked.action === "send") {
+							try {
+								pi.sendUserMessage(
 									`${picked.prompt}\n\n` +
-									`（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问。回复末尾可附一行全屏链接：[全屏打开决策台](${outPath})。）`,
-							},
-						],
-						details: { ...baseDetails, action: "send" },
-					};
-				}
+										`（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问。回复末尾可附一行全屏链接：[全屏打开决策台](${outPath})。）`,
+									{ deliverAs: "followUp" },
+								);
+							} catch {}
+						}
+					})
+					.catch(() => {});
+				return {
+					content: [
+						{
+							type: "text",
+							text:
+								`${summaryLine}\n` +
+								"卡片已显示在对话里：用户可点「填入输入框」或「直接发送」，也可以不理卡片直接继续发消息。不要等卡片回应。\n" +
+								`${linkLine}${tail}`,
+						},
+					],
+					details: baseDetails,
+				};
 			}
 
 			return {
