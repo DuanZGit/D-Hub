@@ -269,7 +269,8 @@ export default function dDeck(pi: ExtensionAPI) {
 									text:
 										`${summaryLine}\n` +
 										"用户已在决策台卡片上点「填入输入框」：提示词已经填进对话框，用户会自己确认后发送。\n" +
-										"简短确认一句（例如「已填入对话框」），不要重复输出提示词全文，也不要再贴决策台链接。" +
+										"简短确认一句（例如「已填入对话框」），不要重复输出提示词全文。" +
+										`回复末尾附一行全屏链接：[全屏打开决策台](${outPath})（对话内卡片高度被 pi-web 限在 720px，想看全屏用这个链接）。` +
 										tail,
 								},
 							],
@@ -285,7 +286,7 @@ export default function dDeck(pi: ExtensionAPI) {
 								type: "text",
 								text:
 									`${picked.prompt}\n\n` +
-									"（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问、也不用再给决策台链接。）",
+									`（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问。回复末尾可附一行全屏链接：[全屏打开决策台](${outPath})。）`,
 							},
 						],
 						details: { ...baseDetails, action: "send" },
