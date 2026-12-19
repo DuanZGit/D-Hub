@@ -30,7 +30,7 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 3. 等几秒，让触发重启的那个回复先落到磁盘
 4. 重启服务
 5. 轮询端口直到服务真的起来
-6. 给每个会话发一条「继续」指令，让它自己往下跑。子代理不单独续跑——它的驱动者是父会话里那个已被打断的 Agent 工具调用
+6. 给每个会话发一条「继续」指令，让它自己往下跑；如果带了重启原因，原因会写进这条通知。子代理不单独续跑——它的驱动者是父会话里那个已被打断的 Agent 工具调用
 7. 补回被打断的 `toolCall`（补一条 `isError` 的 `toolResult`），父会话和刚中断的子代理会话文件都会修，避免重放时模型报 400
 
 守护进程用 `systemd-run --user` 派发到独立 unit，否则重启 pi-web 会把它自己一起掐死。
@@ -41,14 +41,14 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 
 | 方式 | 用法 |
 | --- | --- |
-| Agent 工具 | 模型自己调 `d_restart`（改完插件让它重启时） |
-| 斜杠命令 | `/d-restart`（简写 `/restart`） |
+| Agent 工具 | 模型自己调 `d_restart`（改完插件让它重启时，传 `reason` 让恢复的会话知道原因） |
+| 斜杠命令 | `/d-restart [原因]`（简写 `/restart`） |
 | 命令行 | `d-restart`，或 `node <包目录>/scripts/d-restart.mjs` |
 
 命令行参数：
 
 ```bash
-d-restart.mjs --delay 3 --caller <sessionId>
+d-restart.mjs --delay 3 --caller <sessionId> --reason "更新插件"
 d-restart.mjs --dry-run        # 只看当前有几个忙碌会话，不重启
 ```
 

@@ -225,8 +225,9 @@ function restartService() {
   execSync(`systemctl --user restart ${SERVICE}`, { stdio: "ignore" });
 }
 
-async function runDaemon(port, callerSessionId, delaySeconds) {
-  log(`=== 安全重启守护进程启动 (port=${port}, caller=${callerSessionId || "none"}, delay=${delaySeconds}s) ===`);
+async function runDaemon(port, callerSessionId, delaySeconds, reason = "") {
+  const cleanReason = String(reason || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  log(`=== 安全重启守护进程启动 (port=${port}, caller=${callerSessionId || "none"}, delay=${delaySeconds}s, reason=${cleanReason || "none"}) ===`);
 
   const base = `http://127.0.0.1:${port}`;
   const activeSessions = [];
@@ -290,7 +291,7 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
   const dir = path.dirname(STATE_FILE);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   // 固定本次恢复对象；共享路径被另一个 daemon 替换时不能改为恢复它的会话。
-  const snapshot = { runId: crypto.randomBytes(16).toString("hex"), timestamp: Date.now(), port, callerSessionId, sessions: activeSessions };
+  const snapshot = { runId: crypto.randomBytes(16).toString("hex"), timestamp: Date.now(), port, callerSessionId, reason: cleanReason, sessions: activeSessions };
   const snapshotText = JSON.stringify(snapshot, null, 2);
   fs.writeFileSync(STATE_FILE, snapshotText);
 
@@ -361,8 +362,12 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
     }
 
     const message = s.isCaller
-      ? "【系统通知】pi-web 服务已安全重启成功，新插件与配置已生效！后台受影响的其他任务已自动接续。"
-      : "【系统恢复】后台插件升级已完成，pi-web 服务已平稳重启。你刚才的任务现场已自动接续，请检查并继续执行未完成的工作。";
+      ? cleanReason
+        ? `【系统通知】pi-web 服务已安全重启成功，新插件与配置已生效！重启原因：${cleanReason}。后台受影响的其他任务已自动接续。`
+        : "【系统通知】pi-web 服务已安全重启成功，新插件与配置已生效！后台受影响的其他任务已自动接续。"
+      : cleanReason
+        ? `【系统恢复】pi-web 服务已平稳重启，重启原因：${cleanReason}。你刚才的任务现场已自动接续，请检查并继续执行未完成的工作。`
+        : "【系统恢复】后台插件升级已完成，pi-web 服务已平稳重启。你刚才的任务现场已自动接续，请检查并继续执行未完成的工作。";
 
     const ok = await deliverWithRetry(base, s.id, message);
     if (!ok) failed++;
@@ -379,6 +384,10 @@ async function runDaemon(port, callerSessionId, delaySeconds) {
   log("=== 安全重启接力完成 ===");
 }
 
+function shellQuote(s) {
+  return `'${String(s).replace(/'/g, `'\\''`)}'`;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const isDaemon = args.includes("--daemon");
@@ -391,6 +400,10 @@ async function main() {
   let caller = "";
   const callerIdx = args.indexOf("--caller");
   if (callerIdx !== -1 && args[callerIdx + 1]) caller = args[callerIdx + 1];
+
+  let reason = "";
+  const reasonIdx = args.indexOf("--reason");
+  if (reasonIdx !== -1 && args[reasonIdx + 1] !== undefined) reason = args[reasonIdx + 1];
 
   const port = detectPort();
 
@@ -408,7 +421,7 @@ async function main() {
   }
 
   if (isDaemon) {
-    await runDaemon(port, caller, delay);
+    await runDaemon(port, caller, delay, reason);
     process.exit(0);
   }
 
@@ -423,10 +436,11 @@ async function main() {
     "--delay",
     String(delay),
     ...(caller ? ["--caller", caller] : []),
+    ...(reason ? ["--reason", reason] : []),
   ];
 
   try {
-    execSync(`systemd-run --user --unit=${unitName} ${daemonArgs.map((a) => `'${a}'`).join(" ")}`, { stdio: "ignore" });
+    execSync(`systemd-run --user --unit=${unitName} ${daemonArgs.map(shellQuote).join(" ")}`, { stdio: "ignore" });
     console.log(
       `[Safe-Restart] 已派发至独立单元 ${unitName}.service，服务将在 ${delay} 秒后重启并自动接续所有会话。`,
     );

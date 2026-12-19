@@ -30,7 +30,7 @@ d-restart turns that into a lossless handoff: **snapshot before, resume after**.
 3. Waits a few seconds so the reply that triggered the restart lands on disk
 4. Restarts the service
 5. Polls the port until it is actually up
-6. Sends each session a "continue" instruction so it keeps going. Subagents are not resumed on their own — their driver is the now-interrupted Agent tool call in the parent session
+6. Sends each session a "continue" instruction so it keeps going, including the restart reason when one was supplied. Subagents are not resumed on their own — their driver is the now-interrupted Agent tool call in the parent session
 7. Repairs interrupted `toolCall`s (adds an `isError` `toolResult`), for both parent sessions and the subagent session files killed by the restart, so replay does not 400
 
 The supervisor is dispatched with `systemd-run --user` into its own unit; otherwise restarting pi-web would kill it too.
@@ -41,14 +41,14 @@ Three triggers, same effect:
 
 | Way | How |
 | --- | --- |
-| Agent tool | The model calls `d_restart` |
-| Slash command | `/d-restart` (alias `/restart`) |
+| Agent tool | The model calls `d_restart` (pass `reason` so resumed sessions learn why) |
+| Slash command | `/d-restart [reason]` (alias `/restart`) |
 | CLI | `d-restart`, or `node <package>/scripts/d-restart.mjs` |
 
 CLI flags:
 
 ```bash
-d-restart.mjs --delay 3 --caller <sessionId>
+d-restart.mjs --delay 3 --caller <sessionId> --reason "plugin update"
 d-restart.mjs --dry-run        # list busy sessions without restarting
 ```
 

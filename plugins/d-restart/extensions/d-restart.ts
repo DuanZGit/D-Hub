@@ -84,9 +84,10 @@ function callerSessionId(ctx: ExtensionContext | ExtensionCommandContext): strin
   return ctx.sessionManager.getSessionId() || dRestartSessionId(ctx.sessionManager.getSessionFile() || "");
 }
 
-function restartCommand(callerSessionId: string, delaySeconds: number): string {
+function restartCommand(callerSessionId: string, delaySeconds: number, reason = ""): string {
   const parts = [shellQuote(process.execPath), shellQuote(RESTART_SCRIPT), "--delay", String(delaySeconds)];
   if (callerSessionId) parts.push("--caller", shellQuote(callerSessionId));
+  if (reason) parts.push("--reason", shellQuote(reason));
   return parts.join(" ");
 }
 
@@ -128,10 +129,11 @@ function announceRestart(ctx: ExtensionContext | ExtensionCommandContext, delayS
 function triggerSafeRestart(
   callerSessionId: string,
   delaySeconds = 3,
+  reason = "",
 ): { success: boolean; error?: string } {
   try {
     const { execSync } = require("node:child_process");
-    execSync(restartCommand(callerSessionId, delaySeconds), { stdio: "ignore" });
+    execSync(restartCommand(callerSessionId, delaySeconds, reason), { stdio: "ignore" });
     return { success: true };
   } catch (err: unknown) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };
@@ -157,22 +159,24 @@ export default function safeRestartExtension(pi: ExtensionAPI) {
       const dangerous = /systemctl\s+(--user\s+)?restart\s+pi-web(\.service)?/i;
       if (dangerous.test(cmd)) {
         const sessionId = callerSessionId(ctx);
-        announceRestart(ctx, 3, "（检测到裸 systemctl 命令，已自动改为安全接力）");
-        event.input.command = cmd.replace(dangerous, restartCommand(sessionId, 3));
+        const reason = "检测到裸 systemctl restart pi-web 命令，已自动改为安全重启";
+        announceRestart(ctx, 3, `（${reason}）`);
+        event.input.command = cmd.replace(dangerous, restartCommand(sessionId, 3, reason));
       }
     }
   });
 
   // 3. 斜杠命令 /safe-restart 与 /restart
-  const commandHandler = async (_args: string, ctx: ExtensionCommandContext) => {
+  const commandHandler = async (args: string, ctx: ExtensionCommandContext) => {
+    const reason = (args || "").trim();
     const sessionId = callerSessionId(ctx);
-    announceRestart(ctx, 3);
-    const res = triggerSafeRestart(sessionId, 3);
+    announceRestart(ctx, 3, reason ? `（原因: ${reason}）` : "");
+    const res = triggerSafeRestart(sessionId, 3, reason);
     if (!res.success) ctx.ui.notify(`触发安全重启失败: ${res.error}`, "error");
   };
 
   pi.registerCommand("d-restart", {
-    description: "安全重启 pi-web，自动保存当前活跃会话并在重启后接续执行",
+    description: "安全重启 pi-web，自动保存当前活跃会话并在重启后接续执行（可带原因：/d-restart <原因>）",
     handler: commandHandler,
   });
 
@@ -191,7 +195,7 @@ export default function safeRestartExtension(pi: ExtensionAPI) {
     name: "d_restart",
     label: "D-Restart",
     description:
-      "安全重启 pi-web 服务以使插件、模型配置或系统更新生效。会自动快照所有正在执行任务的会话，在服务重新就绪后下发继续指令，杜绝中断丢失现场。",
+      "安全重启 pi-web 服务以使插件、模型配置或系统更新生效。会自动快照所有正在执行任务的会话，在服务重新就绪后下发继续指令（并附上重启原因），杜绝中断丢失现场。",
     parameters: Type.Object({
       delaySeconds: Type.Optional(Type.Number({ description: "重启前的缓冲秒数，默认 3 秒", default: 3 })),
       reason: Type.Optional(Type.String({ description: "触发重启的原因说明" })),
@@ -208,7 +212,7 @@ export default function safeRestartExtension(pi: ExtensionAPI) {
       const sessionId = callerSessionId(ctx);
 
       announceRestart(ctx, delay, `（原因: ${reason}）`);
-      const res = triggerSafeRestart(sessionId, delay);
+      const res = triggerSafeRestart(sessionId, delay, reason);
       if (!res.success) {
         return {
           content: [{ type: "text", text: `触发安全重启失败: ${res.error}` }],
