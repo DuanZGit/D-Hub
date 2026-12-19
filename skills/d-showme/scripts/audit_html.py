@@ -125,6 +125,10 @@ def main():
     if unknown:
         problems.append(f"{len(unknown)} 个角标指向 SOURCES 里不存在的 id：{', '.join(unknown[:10])}")
     problems += [f"缺少：{k}" for k, v in feats.items() if not v]
+    raw_hash = len(re.findall(r'<a\b[^>]*\bhref=["\']#', src))
+    hash_fixed = bool(re.search(r"closest\(['\"]a\[href\]['\"]\)", scripts)) or "amLinkNotice" in scripts
+    if raw_hash and not hash_fixed:
+        problems.append(f"{raw_hash} 个 <a href=\"#...\"> 裸锚点在 pi-web 预览里会触发导航被拒；改成 button+scrollIntoView，或让页面带点击拦截脚本")
 
     print(f"# 自检报告：{a.html}\n")
     print(f"- 文件大小：{len(src.encode('utf-8')) / 1024:.0f} KB")

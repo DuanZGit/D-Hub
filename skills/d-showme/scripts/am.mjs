@@ -11724,8 +11724,46 @@ function shell({ meta, language, body, source, embedded, update: update2, closeA
   const pick = (name2, label, values, current) => `<label class="am-pick">${esc(label)}<select data-am="${name2}">${values.map(([value, text2]) => `<option value="${esc(value)}"${value === current ? " selected" : ""}>${esc(text2)}</option>`).join("")}</select></label>`;
   const root = { lang: language.htmlLang, dir: language.dir, theme: meta.theme, mode: meta.mode, style: meta.style, scale };
   const interactiveTable = body.includes("<table data-am-table=");
+// pi-web preview runs pages in a sandboxed iframe: a raw #hash link navigates the
+// frame (blocked, grey page), and relative/file links cannot cross documents.
+// Intercept both in-page and same-document-free links so navigation never leaves the page.
+var ANCHOR_JS = `(() => {
+  const toast = (msg) => {
+    let el = document.getElementById("am-link-notice");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "am-link-notice";
+      el.setAttribute("role", "status");
+      el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:86vw;padding:10px 14px;border-radius:8px;background:var(--ink,#1b1b1b);color:var(--paper,#fff);font:13px/1.4 var(--font-sans,system-ui,sans-serif);z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:0;transition:opacity .2s";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.opacity = "1";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = "0"; }, 2600);
+  };
+  window.amLinkNotice = toast;
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const href = a.getAttribute("href") || "";
+    if (href.charAt(0) === "#") {
+      e.preventDefault();
+      const id = href.slice(1);
+      let el = null;
+      try { el = id ? document.getElementById(id) || document.getElementById(decodeURIComponent(id)) : null; } catch (_) {}
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      try { history.replaceState(null, "", href); } catch (_) {}
+      return;
+    }
+    if (a.target === "_blank" || /^(https?:|mailto:|tel:)/i.test(href)) return;
+    e.preventDefault();
+    toast("预览沙箱不支持跳转文件：" + href);
+  });
+})();`;
   const script = `
-${RUNTIME_JS}${interactiveTable ? TABLE_JS : ""}${hasDelta(body) ? DELTA_JS : ""}${hasSteps(body) ? STEPS_JS : ""}${update2 ? UPDATE_JS : ""}${closeAfter ? CLOSE_AFTER_JS : ""}`;
+${RUNTIME_JS}${ANCHOR_JS}${interactiveTable ? TABLE_JS : ""}${hasDelta(body) ? DELTA_JS : ""}${hasSteps(body) ? STEPS_JS : ""}${update2 ? UPDATE_JS : ""}${closeAfter ? CLOSE_AFTER_JS : ""}`;
   return `<!doctype html>
 ${rootTag(root)}
 <head>

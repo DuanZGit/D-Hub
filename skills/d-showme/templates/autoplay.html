@@ -270,5 +270,25 @@ const DECK = {
   requestAnimationFrame(t => { last = t; requestAnimationFrame(tick); });
 })();
 </script>
+<script>
+// pi-web 预览沙箱里，原始 #锚点链接会触发跨文档导航并被拒。统一在这里拦下，改为页内平滑滚动。
+document.addEventListener("click", function (e) {
+  var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a) return;
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  var href = a.getAttribute("href") || "";
+  if (href.charAt(0) === "#") {
+    e.preventDefault();
+    var id = href.slice(1), el = null;
+    try { el = id ? (document.getElementById(id) || document.getElementById(decodeURIComponent(id))) : null; } catch (_) {}
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    try { history.replaceState(null, "", href); } catch (_) {}
+    return;
+  }
+  if (a.target === "_blank" || /^(https?:|mailto:|tel:)/i.test(href)) return;
+  e.preventDefault();
+  console.warn("预览沙箱不支持跳转文件：" + href);
+});
+</script>
 </body>
 </html>

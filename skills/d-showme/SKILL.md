@@ -195,6 +195,8 @@ pi-web 只把 **`write` / `edit` / `apply_patch` 调用过的路径**当附件�
 
 **验证不靠眼睛猜** —— 横向溢出、JS 语法、外链清单、移动端表格，都有确定性检查；具体命令见 `references/visual-baseline.md` 末尾。
 
+**页内跳转别用裸 `#锚点`**：pi-web 预览是沙箱 iframe，`<a href="#...">` 会触发跨文档导航被拒（灰页），相对文件链接也跳不了。页内定位用 `button` + `scrollIntoView()`；`am.mjs` 生成的页面已带点击拦截脚本（`amLinkNotice`），手写页要自己带。`audit_html.py` 会报裸锚点。
+
 ### 手机端验收（390px）
 
 1. **390 CSS px 下**没有重叠、裁切、整页横向滚动，主按钮够得着。
