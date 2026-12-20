@@ -41,6 +41,18 @@ function publishedVersion(name) {
   }
 }
 
+function waitForPublishedVersion(name, version) {
+  let seen = null;
+  // npm publish 的 202 表示 registry 已接收但复制可能滞后；实测约 70 秒才在 npm view 可见。
+  for (let attempt = 0; attempt < 45; attempt++) {
+    seen = publishedVersion(name);
+    if (seen === version) return { ok: true, seen };
+    if (attempt > 0 && attempt % 5 === 0) console.log(`waiting npm view ${name}@${version} (当前 ${seen ?? "无"})…`);
+    if (attempt < 44) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  }
+  return { ok: false, seen };
+}
+
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("-")));
 const unknownFlags = [...flags].filter((f) => !["--check", "--dry-run", "--help", "-h"].includes(f));
@@ -172,10 +184,18 @@ for (const dir of targets) {
       cwd: join(ROOT, dir),
       stdio: "inherit",
     });
-    ok++;
   } catch {
     failed.push(pkg.name);
+    continue;
   }
+  const verified = waitForPublishedVersion(pkg.name, pkg.version);
+  if (!verified.ok) {
+    console.error(`verify FAIL ${pkg.name}@${pkg.version}: npm view 返回 ${verified.seen ?? "无"}；registry 可能仍在处理，稍后用 npm view 核对，不要重复发布`);
+    failed.push(pkg.name);
+    continue;
+  }
+  console.log(`verify ok ${pkg.name}@${pkg.version}`);
+  ok++;
 }
 
 console.log(`\n完成：发布 ${ok} 个，跳过 ${skipped} 个${failed.length ? `，失败 ${failed.join(", ")}` : ""}`);

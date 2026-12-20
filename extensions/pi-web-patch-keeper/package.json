@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-pi-web-patch-keeper",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Local pi-web patches survive upgrades: this extension replays them automatically on load, idempotently",
   "type": "module",
   "keywords": [

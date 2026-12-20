@@ -10,7 +10,13 @@ description: >-
 
 **「完成」= 看到目标达成的证据，不是工具返回成功。**
 
-下面的检查按风险取用，不必每次全跑；但跳过哪层，回复里写明哪层没验证。
+## 先跑自动层
+
+- 改动验收：`node ~/projects/D-Hub/scripts/verify.mjs changed`（加 `--full` 跑测试）；服务验收：`node ~/projects/D-Hub/scripts/verify.mjs service`。
+- 本地补丁：走 `node ~/projects/D-Hub/scripts/patch-gate.mjs`（预检→备份→应用→安全重启→后台验收，失败自动回滚）；直接跑 `.cn-patches/apply.py` 会被 pi-cmd-guard 拦截。
+- 发布：`node ~/projects/D-Hub/scripts/publish-all.mjs --check` 预检，再按脚本发布（发布后自动 `npm view` 核对版本）；直接 `npm publish` 会被拦截。
+
+自动层通过后，下面只补机器判定不了的人工项；跳过哪层，回复里写明哪层没验证。
 
 ## 开工前
 
@@ -45,17 +51,14 @@ description: >-
 
 ### 补丁（patches.json / reapply / apply.py）
 
-1. 备份目标文件与补丁清单。
-2. 语法校验通过后再加载（`node --check` 是对补丁后产物做，不只是对源文件）。
-3. 重启后看日志无报错，HTTP 200。
-4. 打开受影响的真实页面 / 接口看效果；失败则回滚到备份并复验。
+- 入口只有 `patch-gate.mjs`：预检、备份、应用、重启、健康检查与失败回滚由脚本完成，结果看 `~/.pi/agent/state/patch-gate/last-result.json`。
+- 人工只验脚本判断不了的效果：打开受影响页面 / 接口看目标行为出现，而不只是文件里出现补丁字符串。
 
 ### 发布 npm 包
 
-1. 先跑预检：`node scripts/publish-all.mjs --check`，确认待发布列表就是预期的包。
-2. 预检会看 `package.json` 的 `name` / `version` / `pi.extensions` 入口存在，并用 pack 清单挡住 `target/`、`node_modules/`、`.git/`、`.bak*` 等构建残留。
-3. 发布后 `npm view <name> version` 核对版本（scoped 包没缓存时 curl 可能假 404，用 npm 命令）。
-4. D-Hub 改完按 AGENTS.md 同步链走：`gen-packages.mjs` → `publish-all.mjs` → `pi update` → `d_restart`。
+1. 预检：`node scripts/publish-all.mjs --check`，确认待发布列表就是预期的包。
+2. 发布：`node scripts/publish-all.mjs <包名或目录>`；脚本会发布并核对 `npm view` 版本，核对失败按失败处理。
+3. D-Hub 改完按 AGENTS.md 同步链走：`gen-packages.mjs` → `publish-all.mjs` → `pi update` → `d_restart`。
 
 ### 同步 / 派生副本
 

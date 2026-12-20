@@ -24,6 +24,13 @@ import { join } from "node:path";
 
 const PATCH_DIR = join(homedir(), ".pi", "agent", ".cn-patches");
 const APPLY = join(PATCH_DIR, "apply.py");
+const PATCH_GATE = [
+	process.env.PI_WEB_PATCH_GATE,
+	join(homedir(), "projects", "D-Hub", "scripts", "patch-gate.mjs"),
+	join(homedir(), ".pi", "agent", "git", "github.com", "DuanZGit", "D-Hub", "scripts", "patch-gate.mjs"),
+]
+	.filter((candidate): candidate is string => Boolean(candidate))
+	.find((candidate) => existsSync(candidate));
 const STATE_FILE = join(PATCH_DIR, "keeper-state.json");
 const LOG_FILE = join(PATCH_DIR, "keeper.log");
 
@@ -40,8 +47,13 @@ function log(line: string) {
 }
 
 function runApply(): Promise<string> {
+	// 有统一闸门时走 --apply-only：它会在改动前做快照与语法预检，失败回滚；
+	// 没有安装 D-Hub 仓库时退回旧的 apply.py，保持扩展独立可用。
+	const command = PATCH_GATE
+		? { file: process.execPath, args: [PATCH_GATE, "--apply-only", "--patch-dir", PATCH_DIR] }
+		: { file: "python3", args: [APPLY] };
 	return new Promise((resolve, reject) => {
-		execFile("python3", [APPLY], { timeout: 60_000 }, (err, stdout, stderr) => {
+		execFile(command.file, command.args, { timeout: 60_000 }, (err, stdout, stderr) => {
 			if (err) reject(new Error(`${err.message} ${stderr}`.trim()));
 			else resolve(String(stdout));
 		});
