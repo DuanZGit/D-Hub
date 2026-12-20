@@ -1898,19 +1898,19 @@
         const userText = s.customText || "";
 
         if (opts.length === 0) {
-          pending.push(`- **[${item.badgeText}]** ${item.title}：未选择`);
+          pending.push(`- ${item.title}`);
           return;
         }
 
         if (opts.length === 1 && opts[0] === "ignore") {
           const extra = userText ? `（备注：${userText}）` : "";
-          ignores.push(`- **[${item.badgeText}]** ${item.title}：暂不处理/维持现状${extra}`);
+          ignores.push(`- ${item.title}${extra}`);
           return;
         }
 
         if (opts.indexOf("other") !== -1) {
           const actionText = userText || "[自定义未填写] 请按用户最新输入执行";
-          actions.push(`- **[${item.badgeText}]** ${item.title}：**[自定义方案]** ${actionText}`);
+          actions.push(`- ${item.title}：自定义 - ${actionText}`);
           return;
         }
 
@@ -1919,32 +1919,29 @@
           return o ? o.label : k;
         });
         const joined = labels.join(" + ");
-        const prefix = opts.length > 1 ? "**[组合]** " : "";
-        const extraNote = userText ? `（补充要求：${userText}）` : "";
-        actions.push(`- **[${item.badgeText}]** ${item.title}：${prefix}${joined}${extraNote}`);
+        const prefix = opts.length > 1 ? "组合 - " : "";
+        const extraNote = userText ? `（补充：${userText}）` : "";
+        actions.push(`- ${item.title}：${prefix}${joined}${extraNote}`);
       });
 
-      let prompt = `请按以下确认的选项执行操作：\n\n`;
-      prompt += actions.length > 0
-        ? `### 执行操作清单：\n` + actions.join("\n") + "\n\n"
-        : `（未选择任何需要执行的操作）\n\n`;
+      let prompt = actions.length > 0
+        ? `已选：\n` + actions.join("\n")
+        : `（未选任何项）`;
 
       if (ignores.length > 0) {
-        prompt += `### 跳过/维持现状：\n` + ignores.join("\n") + "\n\n";
+        prompt += `\n跳过：\n` + ignores.join("\n");
       }
       if (pending.length > 0) {
-        prompt += `### 尚未选择（按我的最新指示办）：\n` + pending.join("\n") + "\n\n";
+        prompt += `\n未选（按我最新指示办）：\n` + pending.join("\n");
       }
-
-      prompt += `执行前请遵守「动手前列范围」，并按「结果 → 影响 → 你要做什么」三段式汇报。`;
 
       const uiPref = uiPreferenceText();
       if (uiPref) {
-        prompt += `\n\n### 界面偏好（用户本次选择，供后续记忆）：\n- ${uiPref}`;
+        prompt += `\n\n界面偏好：${uiPref}`;
       }
 
       if (PAGE_EXTRA.attachRecord) {
-        prompt += "\n\n---\n\n" + buildRecord(actions, ignores, pending);
+        prompt += "\n" + buildRecord(actions, ignores, pending);
       }
 
       document.getElementById("output-preview").textContent = prompt;
@@ -1977,11 +1974,7 @@
         if (opts.length === 1 && opts[0] === "ignore") skipped.push(`${item.title}（跳过）`);
         else picked.push(`${item.title} = ${labels}`);
       });
-      let rec = `### 决策记录（供助手存入记忆，不必回显）\n`;
-      rec += `- 决策台：${pageTitle}\n`;
-      rec += `- 时间：${stamp}\n`;
-      rec += `- 已选（${picked.length}）：${picked.length ? picked.join("；") : "无"}\n`;
-      rec += `- 跳过（${skipped.length}）：${skipped.length ? skipped.join("；") : "无"}`;
+      let rec = `决策记录（存记忆，不用回显）：${pageTitle}｜${stamp}｜已选 ${picked.length}｜跳过 ${skipped.length}`;
       return rec;
     }
 

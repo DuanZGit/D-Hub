@@ -36,6 +36,40 @@ function findRenderer(): string {
 	);
 }
 
+/** Rust 版渲染器 deck-rs：与 deck.py 输出逐字节一致，只有本地图内嵌（需 PIL 缩图）交给 python。 */
+function findRustRenderer(pyRenderer: string): string | null {
+	const candidates: string[] = [];
+	if (process.env.D_DECK_RENDERER_RS) candidates.push(process.env.D_DECK_RENDERER_RS);
+	candidates.push(join(dirname(pyRenderer), "deck-rs"));
+	try {
+		if (typeof __dirname === "string") candidates.push(join(__dirname, "assets", "deck-rs"));
+	} catch {}
+	for (const c of candidates) {
+		if (existsSync(c)) return c;
+	}
+	return null;
+}
+
+/** 先跑 deck-rs；不存在、退出码 3（需内嵌本地图）或其它失败时回退 python3 deck.py。 */
+function renderDeck(rustBin: string | null, pyRenderer: string, specPath: string, outPath: string, cwd: string): string {
+	if (rustBin) {
+		try {
+			return execFileSync(rustBin, [specPath, "-o", outPath], {
+				cwd,
+				encoding: "utf8",
+				timeout: 60000,
+			});
+		} catch {
+			// 回退 python：退出码 3 = 本地图需内嵌；其余失败也交给 python 报原始错误
+		}
+	}
+	return execFileSync("python3", [pyRenderer, specPath, "-o", outPath], {
+		cwd,
+		encoding: "utf8",
+		timeout: 60000,
+	});
+}
+
 function slugify(s: string): string {
 	const cleaned = s
 		.trim()
@@ -207,13 +241,10 @@ export default function dDeck(pi: ExtensionAPI) {
 			writeFileSync(specPath, spec, "utf8");
 
 			const renderer = findRenderer();
+			const rustRenderer = findRustRenderer(renderer);
 			let stdout = "";
 			try {
-				stdout = execFileSync("python3", [renderer, specPath, "-o", outPath], {
-					cwd,
-					encoding: "utf8",
-					timeout: 60000,
-				});
+				stdout = renderDeck(rustRenderer, renderer, specPath, outPath, cwd);
 			} catch (err: any) {
 				const msg = [err?.stderr, err?.stdout, err?.message].filter(Boolean).join("\n");
 				throw new Error(`决策台渲染失败：${msg.trim()}`);
