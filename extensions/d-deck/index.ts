@@ -275,7 +275,7 @@ export default function dDeck(pi: ExtensionAPI) {
 							try {
 								pi.sendUserMessage(
 									`${picked.prompt}\n\n` +
-										`（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问。回复末尾可附一行全屏链接：[全屏打开决策台](${outPath})。）`,
+										`（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问。）`,
 									{ deliverAs: "followUp" },
 								);
 							} catch {}
@@ -288,8 +288,8 @@ export default function dDeck(pi: ExtensionAPI) {
 							type: "text",
 							text:
 								`${summaryLine}\n` +
-								"卡片已显示在对话里：用户可点「填入输入框」或「直接发送」，也可以不理卡片直接继续发消息。不要等卡片回应。\n" +
-								`${linkLine}${tail}`,
+								"卡片已显示在对话里：用户可点「填入输入框」或「直接发送」，也可以不理卡片直接继续发消息。不要等卡片回应。回复里不用再附决策台链接（卡片左下角有全屏按钮），等用户选择确认后再动手。\n" +
+								`${tail}`.trimStart(),
 						},
 					],
 					details: baseDetails,
