@@ -291,8 +291,8 @@ async function runDaemon(port, callerSessionId, delaySeconds, reason = "") {
   const dir = path.dirname(STATE_FILE);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   // 固定本次恢复对象；共享路径被另一个 daemon 替换时不能改为恢复它的会话。
-  const snapshot = { runId: crypto.randomBytes(16).toString("hex"), timestamp: Date.now(), port, callerSessionId, reason: cleanReason, sessions: activeSessions };
-  const snapshotText = JSON.stringify(snapshot, null, 2);
+  const snapshot = { runId: crypto.randomBytes(16).toString("hex"), timestamp: Date.now(), port, callerSessionId, reason: cleanReason, sessions: activeSessions, rescuedOrphans: [] };
+  let snapshotText = JSON.stringify(snapshot, null, 2);
   fs.writeFileSync(STATE_FILE, snapshotText);
 
   // 3. 延迟等待调用方完成响应
@@ -300,6 +300,12 @@ async function runDaemon(port, callerSessionId, delaySeconds, reason = "") {
     log(`等待 ${delaySeconds} 秒以便调用方结束当前 HTTP 响应...`);
     await new Promise((r) => setTimeout(r, delaySeconds * 1000));
   }
+
+  // 3b. 重启前把 pi-web cgroup 里已脱离父进程的后台任务搬进独立 transient unit，
+  //     否则 systemctl restart 会按 control-group 把整个 cgroup 一起杀掉。
+  snapshot.rescuedOrphans = await rescueOrphanProcesses();
+  snapshotText = JSON.stringify(snapshot, null, 2);
+  fs.writeFileSync(STATE_FILE, snapshotText);
 
   // 4. 执行重启
   try {
@@ -361,13 +367,18 @@ async function runDaemon(port, callerSessionId, delaySeconds, reason = "") {
       continue;
     }
 
+    const rescued = snapshot.rescuedOrphans || [];
+    const rescuedNote = rescued.length
+      ? ` 重启前已把 ${rescued.length} 个后台进程迁到独立 systemd 单元继续运行：${rescued.map((o) => `pid ${o.pid} ${o.cmd}`).join("；")}。`
+      : "";
+    const monitorNote = " 注意：pi-loop 的 event/hybrid 循环（MonitorCreate 的完成唤醒）会在会话恢复时被自动退休，需要的话请重新挂 Monitor。";
     const message = s.isCaller
       ? cleanReason
-        ? `【系统通知】pi-web 服务已安全重启成功，新插件与配置已生效！重启原因：${cleanReason}。后台受影响的其他任务已自动接续。`
-        : "【系统通知】pi-web 服务已安全重启成功，新插件与配置已生效！后台受影响的其他任务已自动接续。"
+        ? `【系统通知】pi-web 服务已安全重启成功，新插件与配置已生效！重启原因：${cleanReason}。后台受影响的其他任务已自动接续。${rescuedNote}${monitorNote}`
+        : `【系统通知】pi-web 服务已安全重启成功，新插件与配置已生效！后台受影响的其他任务已自动接续。${rescuedNote}${monitorNote}`
       : cleanReason
-        ? `【系统恢复】pi-web 服务已平稳重启，重启原因：${cleanReason}。你刚才的任务现场已自动接续，请检查并继续执行未完成的工作。`
-        : "【系统恢复】后台插件升级已完成，pi-web 服务已平稳重启。你刚才的任务现场已自动接续，请检查并继续执行未完成的工作。";
+        ? `【系统恢复】pi-web 服务已平稳重启，重启原因：${cleanReason}。你刚才的任务现场已自动接续，请检查并继续执行未完成的工作。${rescuedNote}${monitorNote}`
+        : `【系统恢复】后台插件升级已完成，pi-web 服务已平稳重启。你刚才的任务现场已自动接续，请检查并继续执行未完成的工作。${rescuedNote}${monitorNote}`;
 
     const ok = await deliverWithRetry(base, s.id, message);
     if (!ok) failed++;
@@ -382,6 +393,56 @@ async function runDaemon(port, callerSessionId, delaySeconds, reason = "") {
     } catch {}
   }
   log("=== 安全重启接力完成 ===");
+}
+
+// 把 pi-web.service cgroup 内已被 init 收养（PPID=1）的后台进程搬到独立 transient unit。
+// 只搬脱离父进程的孤儿：仍在跑的 bash 工具子进程、next-server 等不能动。
+async function rescueOrphanProcesses() {
+  const moved = [];
+  try {
+    const cg = execSync(`systemctl --user show -p ControlGroup --value ${SERVICE}`, { encoding: "utf8" }).trim();
+    const mainPid = Number(execSync(`systemctl --user show -p MainPID --value ${SERVICE}`, { encoding: "utf8" }).trim());
+    if (!cg) return moved;
+    const pids = fs.readFileSync(`/sys/fs/cgroup${cg}/cgroup.procs`, "utf8").trim().split(/\s+/).filter(Boolean).map(Number);
+    const inCgroup = new Set(pids);
+    const orphans = [];
+    for (const pid of pids) {
+      if (pid === mainPid || pid === process.pid) continue;
+      try {
+        const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+        // 孤儿进程被 systemd user manager（或 init）收养，父进程不在 cgroup 内；
+        // 仍在运行的 bash 子进程、next-server 等父进程在 cgroup 内，不动。
+        const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+        if (inCgroup.has(ppid)) continue;
+        const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ").trim();
+        if (!cmd) continue;
+        orphans.push({ pid, cmd: cmd.slice(0, 200) });
+      } catch {}
+    }
+    if (orphans.length === 0) return moved;
+    const unit = `pi-web-orphans-${Date.now()}`;
+    execSync(`systemd-run --user --unit=${unit} /bin/sleep infinity`, { stdio: "ignore" });
+    let unitCg = "";
+    for (let i = 0; i < 25 && !unitCg; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      try {
+        unitCg = execSync(`systemctl --user show -p ControlGroup --value ${unit}.service`, { encoding: "utf8" }).trim();
+      } catch {}
+    }
+    if (!unitCg) throw new Error("transient unit 未创建 cgroup");
+    for (const o of orphans) {
+      try {
+        fs.writeFileSync(`/sys/fs/cgroup${unitCg}/cgroup.procs`, String(o.pid));
+        moved.push(o);
+      } catch (err) {
+        log(`迁移后台进程 ${o.pid} 失败: ${err.message}`);
+      }
+    }
+    if (moved.length > 0) log(`已迁出 ${moved.length} 个后台进程到 ${unit}.service: ${moved.map((o) => o.pid).join(", ")}`);
+  } catch (err) {
+    log(`迁出后台进程失败（继续重启）: ${err.message}`);
+  }
+  return moved;
 }
 
 function shellQuote(s) {
