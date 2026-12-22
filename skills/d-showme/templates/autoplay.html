@@ -36,39 +36,57 @@
   *{box-sizing:border-box}
   html,body{height:100%}
   body{
-    margin:0;overflow:hidden;height:100dvh;background:var(--paper);color:var(--ink);
+    margin:0;overflow:hidden;height:100dvh;color:var(--ink);
     font-family:var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
     display:flex;flex-direction:column;
+    background:
+      radial-gradient(1100px 520px at 16% -12%, var(--accent-soft) 0%, transparent 62%),
+      radial-gradient(900px 520px at 100% 112%, var(--rule-soft) 0%, transparent 60%),
+      var(--paper);
   }
   body.big{--cap-size:clamp(31px,4.3vw,52px)}
 
   /* ── 顶部：每幕一格的分段进度 ───────────────── */
-  #segs{display:flex;gap:5px;padding:12px clamp(14px,3vw,32px) 0;flex:none}
-  #segs button{flex:1;height:14px;padding:0;border:0;background:transparent;cursor:pointer;position:relative;border-radius:4px}
-  #segs button::before{content:"";position:absolute;left:0;right:0;top:5px;height:4px;border-radius:2px;background:var(--rule-soft)}
-  #segs button i{position:absolute;left:0;right:0;top:5px;height:4px;border-radius:2px;background:var(--accent);display:block;transform:scaleX(0);transform-origin:0 50%}
-  #segs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #segs{display:flex;gap:7px;padding:16px clamp(16px,4vw,40px) 0;flex:none}
+  #segs button{flex:1;height:18px;padding:0;border:0;background:transparent;cursor:pointer;position:relative;border-radius:6px}
+  #segs button::before{content:"";position:absolute;left:0;right:0;top:6px;height:5px;border-radius:99px;background:var(--rule);opacity:.55}
+  #segs button i{position:absolute;left:0;right:0;top:6px;height:5px;border-radius:99px;background:linear-gradient(90deg,var(--accent-line),var(--accent));display:block;transform:scaleX(0);transform-origin:0 50%}
+  #segs button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 
   /* ── 舞台：画面 + 大字幕 ─────────────────────── */
-  #stage{flex:1;min-height:0;display:grid;place-items:center;padding:clamp(8px,1.8vh,20px) clamp(12px,3vw,32px)}
+  #stage{flex:1;min-height:0;display:grid;place-items:center;padding:clamp(10px,2vh,24px) clamp(14px,3.5vw,40px)}
   #screen{
-    width:min(1080px,100%);height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;
-    background:var(--paper-2);border:1px solid var(--rule);border-radius:18px;overflow:hidden;
-    box-shadow:0 1px 0 rgba(0,0,0,.02),0 22px 60px -34px rgba(31,30,28,.4);
+    position:relative;width:min(1120px,100%);height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;
+    background:var(--paper-2);border:1px solid var(--rule);border-radius:24px;overflow:hidden;
+    box-shadow:0 1px 0 rgba(255,255,255,.65) inset,0 2px 4px rgba(31,30,28,.04),0 34px 80px -42px rgba(31,30,28,.45);
   }
   #screen.no-visual{grid-template-rows:1fr;background:transparent;border:0;box-shadow:none}
-  #visual{position:relative;min-height:0;display:grid;place-items:center;padding:clamp(10px,2.2vw,28px);overflow:hidden}
+  #visual{
+    position:relative;min-height:0;display:grid;place-items:center;overflow:hidden;
+    padding:clamp(18px,3vw,40px) clamp(18px,4vw,56px);
+    background:
+      radial-gradient(620px 300px at 50% 44%, rgba(255,255,255,.78) 0%, transparent 72%),
+      radial-gradient(780px 420px at 50% 52%, var(--accent-soft) 0%, transparent 82%);
+  }
   #visual:empty{display:none}
   #captionBar{
-    padding:clamp(14px,2.4vh,26px) clamp(18px,4vw,44px) clamp(18px,3vh,30px);
+    position:relative;
+    padding:clamp(18px,2.8vh,30px) clamp(22px,5vw,56px) clamp(22px,3.4vh,34px);
     border-top:1px solid var(--rule-soft);background:var(--paper);text-align:center;
     max-height:48vh;overflow:auto;
   }
+  #captionBar::before{content:"";display:block;width:44px;height:3px;border-radius:99px;background:var(--accent);margin:0 auto 14px;opacity:.85}
   #screen.no-visual #captionBar{border-top:0;background:transparent;padding:clamp(20px,6vh,64px) clamp(14px,4vw,40px);max-height:none}
-  #kicker{font:600 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;min-height:12px}
-  #caption{font-size:var(--cap-size);line-height:1.42;font-weight:640;letter-spacing:-.01em;color:var(--ink);max-width:24em;margin:0 auto}
+  #screen.no-visual #captionBar::before{display:none}
+  #kicker{display:inline-block;font:600 12px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:99px;padding:7px 14px;margin-bottom:16px;min-height:12px}
+  #kicker:empty{display:none}
+  #caption{font-size:var(--cap-size);line-height:1.38;font-weight:660;letter-spacing:-.015em;color:var(--ink);max-width:22em;margin:0 auto;text-wrap:balance}
   #caption .clause{display:inline-block;opacity:0;transform:translateY(.28em);animation:capIn .5s cubic-bezier(.2,.7,.3,1) forwards}
   @keyframes capIn{to{opacity:1;transform:none}}
+  #screen.swap #visual{animation:stageIn .55s cubic-bezier(.2,.7,.3,1) both}
+  #screen.swap #captionBar{animation:capBarIn .5s cubic-bezier(.2,.7,.3,1) both}
+  @keyframes stageIn{from{opacity:0;transform:scale(.985) translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes capBarIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
   /* ── 画面里的通用小零件（visual 里直接套 class） ── */
   #visual svg{max-width:100%;max-height:100%;width:100%;height:100%;display:block}
@@ -77,24 +95,26 @@
   #visual .f-paper2{fill:var(--paper-2)}
   #visual .f-accent{fill:var(--accent)}
   #visual .f-accent-soft{fill:var(--accent-soft)}
+  #visual .f-accent-line{fill:var(--accent-line)}
   #visual .f-ink{fill:var(--ink)}
   #visual .f-ink2{fill:var(--ink-2)}
   #visual .f-ink3{fill:var(--ink-3)}
   #visual .s-rule{stroke:var(--rule)}
   #visual .s-accent{stroke:var(--accent)}
   #visual .s-ink3{stroke:var(--ink-3)}
-  #visual .v-cards{display:grid;gap:12px;width:min(620px,94%)}
-  #visual .v-card{display:flex;align-items:center;gap:16px;padding:14px 20px;border:1px solid var(--rule);border-radius:14px;background:var(--paper);font-size:clamp(15px,1.7vw,19px);line-height:1.5;color:var(--ink)}
-  #visual .v-card b{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font:700 15px/1 var(--mono)}
-  #visual .v-chips{display:grid;gap:14px;justify-items:center;width:min(640px,94%)}
-  #visual .v-chip{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:10px 14px;padding:16px 24px;border:1px solid var(--accent-line);border-radius:14px;background:var(--paper)}
-  #visual .v-chip code{font-family:var(--mono);font-size:clamp(15px,1.8vw,20px);color:var(--accent);font-weight:600}
-  #visual .v-chip span{font-family:var(--mono);font-size:clamp(14px,1.6vw,18px);color:var(--ink-2)}
-  #visual .v-flowrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;width:min(760px,94%)}
-  #visual .v-node{padding:14px 22px;border:1px solid var(--rule);border-radius:14px;background:var(--paper);font-size:clamp(15px,1.8vw,20px);font-weight:600;color:var(--ink)}
-  #visual .v-arrow{font-family:var(--mono);font-size:clamp(13px,1.5vw,16px);color:var(--accent);white-space:nowrap}
-  #visual .big{font-family:var(--serif);font-size:clamp(64px,12vw,168px);line-height:1;color:var(--accent);letter-spacing:-.03em;text-align:center}
-  #visual .big small{display:block;font:600 13px/1 var(--mono);letter-spacing:.18em;color:var(--ink-3);margin-top:14px;text-transform:uppercase}
+  #visual .v-cards{display:grid;gap:14px;width:min(680px,96%)}
+  #visual .v-card{display:flex;align-items:center;gap:18px;padding:16px 24px;border:1px solid var(--rule);border-radius:16px;background:linear-gradient(180deg,var(--paper) 0%,var(--paper) 78%,var(--paper-2) 100%);font-size:clamp(16px,1.8vw,20px);line-height:1.5;color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 26px -22px rgba(31,30,28,.5)}
+  #visual .v-card b{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font:700 15px/1 var(--mono)}
+  #visual .v-chips{display:grid;gap:14px;justify-items:center;width:min(680px,96%)}
+  #visual .v-chip{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:10px 16px;padding:18px 28px;border:1px solid var(--accent-line);border-radius:16px;background:var(--paper);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 26px -22px rgba(31,30,28,.45)}
+  #visual .v-chip code{font-family:var(--mono);font-size:clamp(16px,1.9vw,21px);color:var(--accent);font-weight:650}
+  #visual .v-chip span{font-family:var(--mono);font-size:clamp(15px,1.7vw,19px);color:var(--ink-2)}
+  #visual .v-flowrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 18px;width:min(820px,96%)}
+  #visual .v-node{padding:16px 24px;border:1px solid var(--rule);border-radius:16px;background:var(--paper);font-size:clamp(16px,1.9vw,21px);font-weight:650;color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 26px -22px rgba(31,30,28,.45);text-align:center}
+  #visual .v-node small{display:block;margin-top:6px;font:500 12px/1.3 var(--sans);color:var(--ink-3);font-weight:400}
+  #visual .v-arrow{font-family:var(--mono);font-size:clamp(14px,1.6vw,17px);color:var(--accent);white-space:nowrap}
+  #visual .big{font-family:var(--serif);font-size:clamp(72px,13vw,184px);line-height:1;color:var(--accent);letter-spacing:-.03em;text-align:center}
+  #visual .big small{display:block;font:600 13px/1 var(--sans);letter-spacing:.18em;color:var(--ink-3);margin-top:16px;text-transform:uppercase}
 
   /* 动效工具类：v-fade / v-up / v-pop / v-draw / v-pulse / v-float / v-flow，可叠 v-delay-1..6 */
   #visual .v-fade{animation:vFade .7s ease both}
@@ -148,16 +168,16 @@
 
   /* ── 底部 HUD ─────────────────────────────── */
   #hud{
-    flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
-    padding:10px clamp(14px,3vw,32px) calc(12px + env(safe-area-inset-bottom));
-    background:var(--paper);transition:opacity .35s ease;position:relative;z-index:35;
+    flex:none;display:flex;align-items:center;justify-content:center;gap:14px;
+    padding:0 clamp(14px,3vw,32px) calc(16px + env(safe-area-inset-bottom));
+    background:transparent;transition:opacity .35s ease;position:relative;z-index:35;
   }
   body.idle #hud{opacity:0;pointer-events:none}
-  #count{font:500 12.5px/1 var(--mono);color:var(--ink-3);letter-spacing:.06em;font-variant-numeric:tabular-nums}
-  .keys{display:flex;gap:8px}
+  #count{font:500 12.5px/1 var(--mono);color:var(--ink-3);letter-spacing:.08em;font-variant-numeric:tabular-nums;background:var(--paper);border:1px solid var(--rule);border-radius:99px;padding:11px 15px;box-shadow:0 10px 24px -18px rgba(31,30,28,.5)}
+  .keys{display:flex;gap:4px;padding:5px;border-radius:99px;background:var(--paper);border:1px solid var(--rule);box-shadow:0 12px 28px -18px rgba(31,30,28,.55)}
   .keys button{
-    appearance:none;cursor:pointer;color:var(--ink-2);background:var(--paper-2);
-    border:1px solid var(--rule);border-radius:10px;min-width:42px;height:38px;
+    appearance:none;cursor:pointer;color:var(--ink-2);background:transparent;
+    border:1px solid transparent;border-radius:99px;min-width:38px;height:38px;
     padding:0 12px;font-size:14px;line-height:1;font-family:var(--sans);
     transition:background .18s ease,color .18s ease,border-color .18s ease;
   }
@@ -167,14 +187,15 @@
   body.done #btnPlay{box-shadow:0 0 0 1px var(--accent-line)}
 
   @media (max-width:600px){
-    #screen{border-radius:14px}
-    #captionBar{max-height:52vh}
+    #screen{border-radius:18px}
+    #captionBar{max-height:52vh;padding-left:16px;padding-right:16px}
     #caption{font-size:clamp(26px,6.8vw,36px)}
     body.big #caption{font-size:clamp(28px,7.4vw,40px)}
     #count{display:none}
-    .keys{gap:5px;width:100%;justify-content:center}
-    .keys button{min-width:36px;height:36px;padding:0 8px;font-size:13px}
+    .keys{gap:2px;max-width:100%}
+    .keys button{min-width:34px;height:34px;padding:0 8px;font-size:13px}
     #btnRestart{display:none}
+    #visual{padding:16px 14px}
   }
 
   @media (prefers-reduced-motion:reduce){
@@ -411,7 +432,7 @@ const DECK = {
     screen.classList.toggle('no-visual', !hasContent(visual));
 
     // 字幕：按标点拆句，依次显影
-    kickerEl.textContent = s.kicker;
+    kickerEl.textContent = s.kicker ? String(idx + 1).padStart(2, '0') + ' · ' + s.kicker : '';
     captionEl.replaceChildren();
     const parts = clauses(s.caption);
     const step = reduceMotion ? 0 : clamp(dwell * 0.42 / Math.max(1, parts.length), 140, 700);
@@ -449,6 +470,9 @@ const DECK = {
 
     count.textContent = (idx + 1) + ' / ' + scenes.length;
     document.body.classList.remove('done');
+    screen.classList.remove('swap');
+    void screen.offsetWidth;
+    screen.classList.add('swap');
   }
 
   function goto(i){
