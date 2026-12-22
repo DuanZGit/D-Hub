@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""DK 决策验证层 —— TypeSafe System One（类 jev）硅基流动 Serverless 客户端。
+"""DK 决策验证层 —— 本机 d-effort 决策路由桥的 TypeSafe System One 客户端。
 
-协议来源：typesafe-sdk 0.7.1 源码（_core/endpoints.py + _schemas/models.py）。
-  POST {base}/v1/systemone
+协议（与 TypeSafe System One 相同）：
+  POST {DK_JUDGE_URL}
     body: {"state": <str|obj>, "model": "<id>", "questions": {name: question}}
     question: {"type": "noul",   "instructions", "criteria": {"true","false"}}
             | {"type": "choice", "instructions", "criteria": {label: desc}}
@@ -12,30 +12,37 @@
           | {"type":"choice","choice":str,"confidence":float,"probabilities":{label:p}}
           | {"type":"score","score":float,"confidence":float,"legend","probabilities"}
 
-凭据从 ~/.openviking/ov.conf 的 embedding.dense.api_key 读取（与 rerank-router 同源），
-不出现在命令行/源码里。
+默认请求本机 d-effort 决策路由桥 http://127.0.0.1:18998/judge（与 Magpie 判档共用服务），
+默认模型 SemIf；桥按序转发硅基流动 SemIf → OpenRouter pplx-decider，密钥由桥管理。
+可用 DK_JUDGE_URL 覆盖地址。
 
 用法：
   jev-judge.py --list-models
   echo '{"state":"...","questions":{...}}' | jev-judge.py [--model SemIf]
-  jev-judge.py --model kev-4b --input req.json --output out.json
+  jev-judge.py --model Kev-4B --input req.json --output out.json
 未指定 --model 时用 DEFAULT_MODEL。questions 缺省 type=choice 不允许，必须显式。
 """
 import argparse
-import datetime
 import http.client
 import json
 import os
 import sys
-from urllib.error import HTTPError
+from urllib.parse import urlparse
 
-API_HOST = "api.hal-x.ai"
-DEFAULT_MODEL = "THX-01"
+JUDGE_URL = os.environ.get("DK_JUDGE_URL", "http://127.0.0.1:18998/judge")
+DEFAULT_MODEL = "SemIf"
 
 
-def _request(method: str, path: str, body: dict | None) -> dict:
+def _request(method: str, suffix: str, body: dict | None) -> dict:
+    u = urlparse(JUDGE_URL)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        sys.stderr.write(f"invalid DK_JUDGE_URL: {JUDGE_URL}\n")
+        raise SystemExit(2)
     data = None if body is None else json.dumps(body).encode("utf-8")
-    conn = http.client.HTTPSConnection(API_HOST, timeout=60)  # 仅 https，无 scheme 注入面
+    port = u.port or (443 if u.scheme == "https" else 80)
+    conn_cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+    conn = conn_cls(u.hostname, port, timeout=60)
+    path = u.path.rstrip("/") + suffix
     try:
         conn.request(
             method,
@@ -49,22 +56,20 @@ def _request(method: str, path: str, body: dict | None) -> dict:
             sys.stderr.write(f"HTTP {resp.status} {path}: {payload[:500]}\n")
             raise SystemExit(2)
         return json.loads(payload)
-    except HTTPError:
-        raise SystemExit(2) from None
     finally:
         conn.close()
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="TypeSafe System One judge (SiliconFlow serverless)")
+    ap = argparse.ArgumentParser(description="DK judge via local d-effort router bridge")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--input", help="请求 JSON 文件；缺省读 stdin")
     ap.add_argument("--output", help="响应写入文件；缺省打印 stdout")
-    ap.add_argument("--list-models", action="store_true", help="GET /v1/models 列出可用模型名")
+    ap.add_argument("--list-models", action="store_true", help="GET /judge/models 列出可用模型名")
     args = ap.parse_args()
 
     if args.list_models:
-        out = _request("GET", "/v1/models", None)
+        out = _request("GET", "/models", None)
         models = out.get("data", out.get("models", out))
         print(json.dumps(models, ensure_ascii=False, indent=2))
         return
@@ -80,7 +85,7 @@ def main() -> None:
     if missing:
         sys.stderr.write(f"missing keys: {sorted(missing)}\n")
         raise SystemExit(2)
-    resp = _request("POST", "/v1/systemone", body)
+    resp = _request("POST", "", body)
     text = json.dumps(resp, ensure_ascii=False, indent=2)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as fh:

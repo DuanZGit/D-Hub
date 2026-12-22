@@ -15,6 +15,11 @@
 
 上游按序降级：硅基流动 SemIf（~0.3s）→ OpenRouter pplx-decider（~1.5s）→ 手机本地 Decima（~3s，只看本句）。
 某个上游失败后熔断 COOLDOWN 秒直接跳过，避免每轮都先等它超时（magpie 整轮判档只给 15s）。
+
+另提供通用 SystemOne 透传端点（给 DK 等任意 judge 用）：
+  POST /judge       把 {state, questions, model} 原样转发到决策模型，默认 SemIf，失败回退 OpenRouter
+  GET  /judge/models 代理硅基流动 /v1/models
+透传与判档使用各自独立的熔断键，互不影响。
 """
 import hashlib, json, math, os, re, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,6 +46,8 @@ DECIMA_URL = ENV("CLASSIFIER_BRIDGE_DECIMA_URL", "http://192.168.5.127:8082/deci
 DECIMA_TIMEOUT = float(ENV("CLASSIFIER_BRIDGE_DECIMA_TIMEOUT", "4"))
 DECIMA_MIN_CONF = float(ENV("CLASSIFIER_BRIDGE_DECIMA_MIN_CONF", "0.45"))
 ASK_BUDGET = 13.5  # leave room inside Magpie's 15s classifier deadline
+JUDGE_TIMEOUT = float(ENV("CLASSIFIER_BRIDGE_JUDGE_TIMEOUT", "20"))  # 单次上游超时
+JUDGE_BUDGET = JUDGE_TIMEOUT * 2  # 硅基失败后仍留一次 OpenRouter 的时间
 
 # 四档，索引即强弱；与 magpie 的 low / medium / high / max 一一对应
 LEVELS = ["Little to think about", "Some thought", "Careful thought", "Deep thought"]
@@ -127,7 +134,7 @@ _LOCK = threading.Lock()
 _CACHE = {}
 _DOWN = {}        # 上游名 -> 熔断到期时间
 _LAST_IDX = None  # 最近一轮成功判定的档位；降级时兜底
-STATS = {"req": 0, "cache": 0, "shortcut": 0, "inject": 0, "upstream": 0, "degraded": 0}
+STATS = {"req": 0, "judge": 0, "cache": 0, "shortcut": 0, "inject": 0, "upstream": 0, "degraded": 0}
 
 
 def log(s, name=None):
@@ -364,6 +371,77 @@ def ask_decima(bare, ctx, prev, deadline=None):
 UPSTREAMS = [("siliconflow", ask_siliconflow), ("openrouter", ask_openrouter), ("decima", ask_decima)]
 
 
+# ---- 通用 SystemOne 透传（DK judge 等）：不解读问题语义，原样交给决策模型 ----
+def _judge_payload(req):
+    if not isinstance(req, dict):
+        raise ValueError("request body must be a JSON object")
+    if "state" not in req or not isinstance(req.get("questions"), dict) or not req["questions"]:
+        raise ValueError("missing state or questions")
+    payload = dict(req)
+    model = payload.get("model")
+    if not model or model in ("router", "d-effort/router"):
+        payload["model"] = SF_MODEL
+    return payload
+
+
+def ask_judge_siliconflow(req, deadline=None):
+    key = _sf_key()
+    if not key:
+        raise RuntimeError("siliconflow not configured")
+    return _post(SF_URL, _judge_payload(req), key, JUDGE_TIMEOUT, deadline)
+
+
+def ask_judge_openrouter(req, deadline=None):
+    key = _or_key()
+    if not key:
+        raise RuntimeError("openrouter not configured")
+    payload = _judge_payload(req)
+    payload["model"] = OR_MODEL
+    return _post(OR_URL, payload, key, JUDGE_TIMEOUT, deadline)
+
+
+JUDGE_UPSTREAMS = [("siliconflow", ask_judge_siliconflow), ("openrouter", ask_judge_openrouter)]
+
+
+def judge(req, upstreams=None):
+    """通用 SystemOne 请求 -> (响应字典, 上游名)。请求格式错抛 ValueError，上游全挂抛 RuntimeError。"""
+    payload = _judge_payload(req)
+    deadline = time.monotonic() + JUDGE_BUDGET
+    errs = []
+    for name, fn in (JUDGE_UPSTREAMS if upstreams is None else upstreams):
+        key = "judge:" + name
+        if time.monotonic() >= deadline:
+            errs.append("judge budget exhausted")
+            break
+        if time.time() < _DOWN.get(key, 0):
+            errs.append(name + ": cooldown")
+            continue
+        try:
+            up = fn(payload, deadline)
+            if not isinstance(up, dict) or not isinstance(up.get("answers"), dict):
+                raise ValueError("upstream returned malformed SystemOne response")
+            _DOWN.pop(key, None)
+            return up, name
+        except DeadlineExceeded as e:
+            errs.append("%s: %s" % (name, e))
+            break
+        except Exception as e:  # noqa: BLE001 — 失败换下一家
+            _DOWN[key] = time.time() + COOLDOWN
+            errs.append("%s: %s: %s" % (name, type(e).__name__, str(e)[:200]))
+            log("WARN judge %s failed: %s" % (name, errs[-1]))
+    raise RuntimeError("all judge upstreams failed: " + "; ".join(errs))
+
+
+def get_models(timeout=10):
+    """代理硅基流动 /v1/models，供 DK --list-models 使用。"""
+    key = _sf_key()
+    if not key:
+        raise RuntimeError("siliconflow not configured")
+    req = Request("https://api.siliconflow.cn/v1/models", headers={"Authorization": "Bearer " + key})
+    with urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read())
+
+
 def ask_all(bare, ctx, prev, upstreams=None):
     """按序问上游；失败的熔断 COOLDOWN 秒。返回 (答案, 上游名)，全挂抛异常。"""
     deadline = time.monotonic() + ASK_BUDGET
@@ -481,20 +559,42 @@ class H(BaseHTTPRequestHandler):
         raw = self.rfile.read(n) or b"{}"
         STATS["req"] += 1
         log("REQ " + self.path + " " + raw.decode("utf-8", "replace")[:500])
+        if self.path.split("?", 1)[0] == "/judge":
+            STATS["judge"] += 1
+            try:
+                body, src = judge(json.loads(raw or b"{}"))
+            except ValueError as e:
+                log("ANS judge BAD_REQUEST: %s" % str(e)[:200])
+                self._send(json.dumps({"error": str(e)}).encode(), 400)
+                return
+            except Exception as e:  # noqa: BLE001 — 上游全挂返回 502
+                log("ANS judge FAILED: %s" % str(e)[:400])
+                self._send(json.dumps({"error": str(e)}).encode(), 502)
+                return
+            log("ANS judge via %s (%dms)" % (src, (time.time() - t0) * 1000))
+            self._send(json.dumps(body).encode())
+            return
         body, idx, why = answer(raw)
         log("ANS %s -> %s (%dms)" % (why, LEVEL_NAMES[idx], (time.time() - t0) * 1000))
         self._send(json.dumps(body).encode())
 
     def do_GET(self):
-        if self.path.startswith("/stats"):
+        path = self.path.split("?", 1)[0]
+        if path.startswith("/stats"):
             down = {k: round(v - time.time()) for k, v in _DOWN.items() if v > time.time()}
             body = {"ok": True, "cache_size": len(_CACHE), "cooldown": down, "state_dir": STATE_DIR, **STATS}
+        elif path == "/judge/models":
+            try:
+                body = get_models()
+            except Exception as e:  # noqa: BLE001 — 上游失败返回 502
+                self._send(json.dumps({"error": str(e)}).encode(), 502)
+                return
         else:
             body = {"ok": True}
         self._send(json.dumps(body).encode())
 
-    def _send(self, body):
-        self.send_response(200)
+    def _send(self, body, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

@@ -82,9 +82,10 @@
 
 ## 验证层：独立第二评委交叉验证（可选）
 
-> ✅ 2026-11-03 升级：**TypeSafe System One（THX-01）** 经 `api.hal-x.ai` 免 Key 零样本决策端点调用，客户端
-> `scripts/jev-judge.py`。协议：`POST https://api.hal-x.ai/v1/systemone`，
-> body `{"state", "questions": {名: {type, question, criteria}}}` → `answers` + `usage`。
+> ✅ 2026-12-23 升级：judge 客户端 `scripts/jev-judge.py` 改走本机 **d-effort 决策路由桥**
+> `http://127.0.0.1:18998/judge`（与 Magpie `classifier=d-effort/router` 同一服务），默认模型 `SemIf`。
+> 协议不变：`POST` body `{"state", "questions": {名: {type, instructions, criteria}}}` → `answers` + `usage`。
+> 桥按序转发硅基流动 `SemIf` → OpenRouter `perplexity/pplx-decider-v1.3:free`；密钥由桥管理。
 > 工具换、纪律不换：只进价值侧、分数是意见不是证据、安全 VETO 绝不外委。
 
 思维链跑完、出推荐之前，把结果交给独立第二评委交叉验证：
@@ -102,17 +103,17 @@ echo '{"state":"<候选与参数>","questions":{
 三种 question 对应原 `select`（choice 多候选终审）/ `compare`（score 打分 tie-break）/ 封闭判断（noul 概率）。
 响应带 `probabilities` + `confidence`，比单一结论更适合交叉验证。
 
-**三款模型（2026-10-08 前免费，到期后需重新评估）**：
+**模型选择（硅基流动 `/v1/models` 实测：`SemIf`、`Kev-4B` 可用）**：
 
 | model id | 架构与基准 | 实测行为（2026-09-26） | 定位与建议 |
 |---|---|---|---|
 | **`SemIf`** | Qwen3.5-4B 冻结 + Logit 直读<br>JevBench 74.6 分（开源第一） | 四位浮点细腻连续，能精准反映不确定度（打分犹豫时 confidence 可低至 0.20） | 🏆 **默认主力首选**：负责常规终审与所有 tie-break 打分 |
 | **`Kev-4B`** | Qwen3.5-4B + LoRA + Pointer Head<br>JevBench 62.2 分 | 分布平滑保守（confidence ~0.51），偏均值回归 | 🥈 **双评委交叉**：重大取舍或犹豫局拉进来对照 |
-| **`diffusiongemma`** | Gemma 基座 + 扩散头 | 极端 one-hot（非 0 即 1），无置信度过度 | ❌ **不作主力**：丢掉了软概率与犹豫度信号，仅作二值硬分类对照 |
+| `diffusiongemma` | Gemma 基座 + 扩散头 | 极端 one-hot（非 0 即 1），无置信度过度 | ❌ 当前硅基流动模型列表未提供，不再作主力 |
 
-- **默认主力首选**：使用 `THX-01`，响应约 30ms，零样本分类与打分，返回软概率与置信度。
-- **免 Key 免计费**：直接走 hal-x 公共网关，不依赖硅基流动 API Key，无余额扣减风险。
-- **降级机制**：若网络不可用或 API 故障，自动跳过验证层，依靠主流程思维链输出，绝不阻断决策。
+- **默认主力首选**：使用 `SemIf`，经本机 d-effort 桥转发，响应约 300ms，返回软概率与置信度。
+- **兜底**：硅基流动失败时桥自动回退 OpenRouter 免费决策模型；本脚本不直接持有密钥。
+- **降级机制**：若桥或上游不可用，脚本非零退出；DK 主流程跳过验证层，依靠思维链输出，绝不阻断决策。
 
 **红线**：
 - verifier 只进**价值侧**（哪个好用/更值），分数是**意见不是证据**，定位是交叉验证/tie-break
@@ -208,6 +209,7 @@ DK 给报告 → 用户给真实思路 + 最终决定
 12. ❌ llm-verifier 未实际调用成功却在报告里暗示"已交叉验证"——verifier 调用失败/超时必须在报告里明示"未经独立验证"，不能静默跳过
 
 ## 更新日志
+- 2026-12-23：judge 客户端改走本机 d-effort 决策路由桥 `http://127.0.0.1:18998/judge`（SemIf 默认，OpenRouter 兜底），不再直连 `api.hal-x.ai`；移除过期免费期熔断说明
 - 2026-09-26：接入硅基流动 Serverless System One 决策模型（SemIf 默认主力 / Kev-4B 备选交叉，取代旧 llm-verifier-ug）；用户定型免费期（2026-10-08）到期即停止该服务，脚本内已加时间熔断硬锁，防超额扣费
 - 2026-09-07(2)：**废弃 Gene 卡机制**——删除「Gene 规则卡」整段（模板/变更门/Gene-001·002，45行，与反模式#10·#11重复且指向已废弃系统）；经 verifier 盲评裁决（丙 弃格式留原则 完胜 甲纯抛弃 0.761:0.601、胜 乙保留卡系统 0.667:0.509），把经验沉淀降级为「进化闭环」下的 OpenViking 写入约定（结构化 触发→动作→验证 + 跨场景才信任，不建卡系统）；修 Gene-005 死链
 - 2026-09-07：新增「xhs CLI 调用纪律」小节（参数以 --help 为准 / 完整32位ID+token配对 / 风控冷却+cookie串换session解除 / 接口脆弱度 search>comments>read / 批量脚本化）+ 电商价格销量取证纪律（不硬闯登录墙，快照+旁证+用户终验）+ verifier SSL 排障（token 在 MCP config，curl -k 直连）——洗发水决策踩坑固化；弹幕取证并入硬门槛 rule5

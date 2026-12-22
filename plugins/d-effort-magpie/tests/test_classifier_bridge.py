@@ -324,5 +324,72 @@ class Decide(unittest.TestCase):
         self.assertEqual(body["answers"]["e"], {"label": "L3 原文", "score": 3})
 
 
+class Judge(unittest.TestCase):
+    def test_passthrough_and_default_model(self):
+        seen = {}
+
+        def up(req, deadline=None):
+            seen.update(req)
+            return {"answers": {"which": {"type": "choice", "choice": "A"}}}
+
+        req = {"state": {"message": "选哪个"}, "questions": {"which": {"type": "choice"}}}
+        body, src = cb.judge(req, upstreams=[("fake", up)])
+        self.assertEqual(body["answers"]["which"]["choice"], "A")
+        self.assertEqual(src, "fake")
+        self.assertEqual(seen["model"], cb.SF_MODEL)
+        self.assertNotIn("model", req)  # 不修改调用方对象
+
+    def test_explicit_model_is_kept(self):
+        seen = {}
+
+        def up(req, deadline=None):
+            seen.update(req)
+            return {"answers": {"q": {"type": "noul", "noul": 0.5}}}
+
+        cb.judge({"state": "x", "model": "Kev-4B", "questions": {"q": {"type": "noul"}}},
+                 upstreams=[("fake", up)])
+        self.assertEqual(seen["model"], "Kev-4B")
+
+    def test_falls_back_to_next_upstream(self):
+        def bad(req, deadline=None):
+            raise TimeoutError("sf down")
+
+        def good(req, deadline=None):
+            return {"answers": {"q": {"type": "noul", "noul": 0.25}}}
+
+        body, src = cb.judge({"state": "x", "questions": {"q": {"type": "noul"}}},
+                             upstreams=[("sf", bad), ("or", good)])
+        self.assertEqual(src, "or")
+        self.assertEqual(body["answers"]["q"]["noul"], 0.25)
+
+    def test_malformed_response_falls_through(self):
+        def bad(req, deadline=None):
+            return {"not_answers": {}}
+
+        def good(req, deadline=None):
+            return {"answers": {"q": {"noul": 0.1}}}
+
+        _, src = cb.judge({"state": "x", "questions": {"q": {"type": "noul"}}},
+                          upstreams=[("bad", bad), ("good", good)])
+        self.assertEqual(src, "good")
+
+    def test_rejects_bad_request(self):
+        for bad in [None, [], {}, {"state": "x"}, {"state": "x", "questions": {}}, {"questions": {"q": {}}}]:
+            with self.assertRaises(ValueError):
+                cb.judge(bad, upstreams=[])
+
+    def test_judge_cooldown_is_separate_from_classifier(self):
+        reset()
+        cb._DOWN["siliconflow"] = time.time() + 60
+        try:
+            body, src = cb.judge(
+                {"state": "x", "questions": {"q": {"type": "noul"}}},
+                upstreams=[("siliconflow", lambda req, deadline=None: {"answers": {"q": {"noul": 0.1}}})])
+            self.assertEqual(src, "siliconflow")
+            self.assertEqual(body["answers"]["q"]["noul"], 0.1)
+        finally:
+            reset()
+
+
 if __name__ == "__main__":
     unittest.main()
