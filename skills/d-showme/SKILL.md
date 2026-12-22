@@ -32,9 +32,11 @@ borrowed:
 | L1 | 受控语言 | 内容是一条线，但用户说「看不懂 / 说人话」 → 只在对话里 |
 | L2 | 图 | ≥3 个相连部分：流程、层级、依赖、时序、状态 → 对话内图或 `.svg` |
 | L3 | 交互页 | 要反复查、对照：4+ 行表格、多方案、长清单 → 单个 `.html` |
-| L4 | 自播放讲解页 | 从零讲清一个机制**怎么运转**：≥5 个阶段且有先后 → 单个 `.html`，打开自己演 |
+| L4 | 自播放讲解页（视频式） | 从零讲清一个机制**怎么运转**：≥5 个阶段且有先后 → 单个 `.html`，画面 + 大字幕，打开自己演 |
 
 **判到 L3/L4，产出就是 `.html` 文件**，对话里只给结论和路径。用户要的是能一口气看完的东西，不是在聊天框里读长表格。
+
+L4 走视频式 PPT：一屏 = 一个画面（内联 SVG / HTML）+ 一句大字幕（≤26 字，按标点逐句显影）+ 可折叠详情抽屉，顶部每幕一格进度，默认浅色纸墨主题，不做朗读。旧 `{title, body, note}` 格式仍兼容（title 当字幕，body 内联在字幕下）。
 
 ## 什么时候才升（含刹车）
 
@@ -229,9 +231,10 @@ pi-web 只把 **`write` / `edit` / `apply_patch` 调用过的路径**当附件�
 | L3/L4 视觉反 slop 清单 | `references/anti-slop.md` |
 | L3/L4 教学法、层级与交互模式 | `references/pedagogy.md` |
 | L3/L4 纸墨视觉体系、排版数值、五个坑、验证清单 | `references/visual-baseline.md` |
+| 免费素材站摘录（图标/配色/插画/字体/图片） | `references/free-resources.md` |
 | 路由：内容形状 → 模板的判定表、反例、套用与 bundle | `templates/ROUTING.md` |
 | L3 交互页骨架 | `templates/interactive-page.html` |
-| L4 自播放引擎 + DECK 格式 | `templates/autoplay.html` |
+| L4 自播放引擎（视频式：画面 + 大字幕 + 详情抽屉）+ DECK 格式 | `templates/autoplay.html` |
 | 展示台 · 方块榜 / 叙事 / 仪表盘 / 拓扑 | `templates/showcase-*.html` |
 | L3 讲法骨架 · 四套主题 + 8 类内容 | `templates/skeleton-*.html` |
 | Three.js 动效 · 16 组可复制 | `templates/motion-16.html` |

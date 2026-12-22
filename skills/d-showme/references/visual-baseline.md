@@ -104,3 +104,20 @@ fs.writeFileSync('/tmp/a.png',r.render().asPng())"
 ## 双端审查（硬要求）
 
 390px 和 1280px 都要看，不能只验桌面。移动端最容易坏的三处：表格、演示台的横向布局、代码块长串。断点用 600px。
+
+## 视频式 L4 规范（`templates/autoplay.html`）
+
+面向阅读吃力的人：一屏只给一件事，像视频字幕那样大字、短句、慢节奏。
+
+| 项 | 规范 | 理由 |
+|---|---|---|
+| 一屏结构 | 画面区（内联 SVG / HTML）+ 大字幕 + 章节标签；补充说明收进详情抽屉 | 眼睛先看画面，再读一句话 |
+| 大字幕 | 一句 ≤26 字；桌面 `clamp(26px,3.4vw,42px)`，手机 `clamp(26px,6.8vw,36px)`；按标点逐句显影 | 一屏只留一个意思 |
+| 画面 | 优先内联 SVG，viewBox 画布宽 640–760；HTML 卡片用模板自带的 `v-cards` / `v-card` / `v-chip` / `v-node` / `v-arrow` | 不靠外部图片，拔网线也正常 |
+| 动效 | 只用模板工具类：`v-fade` `v-up` `v-pop` `v-draw` `v-pulse` `v-float` `v-flow`，错开用 `v-delay-1..6` | 风格统一，减少动效时一键关掉 |
+| 节奏 | 不写 `duration` 时按字幕字数算（约 4.5–12 秒/幕）；`pace` 整体缩放 | 留够读完的时间 |
+| 主题 | 默认浅色纸墨（`data-theme="light"`），HUD 可切深色；`prefers-reduced-motion` 自动停动效 | 白天阅读为主 |
+| 无障碍 | 大字幕 `aria-live`；键盘：空格暂停、←→ 切幕、D 详情、S 大字号、T 深浅色、F 全屏、R 重播、Esc 关详情 | 不靠鼠标也能看完 |
+| 不做 | 朗读 / 音轨 / 外链字体 / 自动跳外部页面 | 用户已选不做朗读 |
+
+DECK 字段：`{ kicker, caption, visual, detail, duration }`；`big` + `bigNote` 可代替画面显示一个大数字/关键词。旧 `{ title, body, note }` 自动兼容。
