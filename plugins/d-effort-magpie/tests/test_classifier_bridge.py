@@ -2,7 +2,7 @@
 只用标准库（随机生成输入），不打网络：上游用假函数替换。
 跑法：python3 tests/test_classifier_bridge.py
 """
-import importlib.util, json, os, random, string, tempfile, threading, time, unittest
+import importlib.util, ipaddress, json, os, random, string, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("CLASSIFIER_BRIDGE_STATE_DIR", tempfile.mkdtemp())
@@ -389,6 +389,31 @@ class Judge(unittest.TestCase):
             self.assertEqual(body["answers"]["q"]["noul"], 0.1)
         finally:
             reset()
+
+
+class Access(unittest.TestCase):
+    def test_default_bind_is_loopback(self):
+        self.assertEqual(cb.BIND, "127.0.0.1")
+
+    def test_public_bind_requires_allowlist(self):
+        self.assertIsNone(cb.bind_error("127.0.0.1", []))
+        self.assertIsNone(cb.bind_error("0.0.0.0", [ipaddress.ip_network("192.168.5.0/24")]))
+        self.assertIsNotNone(cb.bind_error("0.0.0.0", []))
+        self.assertIsNotNone(cb.bind_error("192.168.5.242", []))
+
+    def test_allowlist_filters_sources(self):
+        nets = cb.parse_allow(["127.0.0.1/32", "192.168.5.0/24", "10.7.0.0/24"])
+        for ip in ("127.0.0.1", "192.168.5.99", "192.168.5.242", "10.7.0.3"):
+            self.assertTrue(cb.client_allowed(ip, nets), ip)
+        for ip in ("8.8.8.8", "192.168.6.5", "10.8.0.1", "nonsense"):
+            self.assertFalse(cb.client_allowed(ip, nets), ip)
+
+    def test_bad_allow_entry_raises(self):
+        with self.assertRaises(ValueError):
+            cb.parse_allow(["192.168.5.0/24", "nonsense"])
+
+    def test_empty_allowlist_allows(self):
+        self.assertTrue(cb.client_allowed("8.8.8.8", []))
 
 
 if __name__ == "__main__":

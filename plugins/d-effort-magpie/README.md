@@ -1,6 +1,6 @@
 # D-Effort for Magpie
 
-This OpenCode provider plugin registers a Magpie System One classifier provider named `d-effort/router`. It forwards Magpie's `/systemone` requests to the shared classifier bridge at `http://127.0.0.1:18998/bridge`.
+This OpenCode provider plugin registers a Magpie System One classifier provider named `d-effort/router`. It forwards Magpie's `/systemone` requests to a shared classifier bridge: a local one at `http://127.0.0.1:18998` if this host runs it, otherwise the LAN bridge on the UG machine at `http://192.168.5.242:18998`.
 
 ## Install
 
@@ -15,7 +15,7 @@ Or install from npm:
 magpie plugin add npm:@duanz/magpie-d-effort
 ```
 
-The bridge must be running on the Magpie host. By default it tries SiliconFlow SemIf, then OpenRouter, then local Decima in order; see `classifier-bridge.py` for configuration. Set `D_EFFORT_BRIDGE_URL` in Magpie's process environment to use another bridge URL.
+One bridge serves several machines: machines that do not run the bridge themselves install the plugin and sign in, and the plugin finds the LAN bridge on its own. Set `D_EFFORT_BRIDGE_BASE` (for example `http://192.168.5.242:18998`) in Magpie's process environment to pin a bridge instead of probing.
 
 Use `d-effort/router` as the classifier of a routing group with `effort=auto`:
 
@@ -37,7 +37,7 @@ The package includes the bridge and its stdlib property tests. For a local servi
 python3 classifier-bridge.py
 ```
 
-By default the bridge listens on `127.0.0.1:18998`. Upstream credentials come from the bridge's environment variables or key files; see `classifier-bridge.py` for the variables and default paths. Never bind it to a public interface without putting an authenticated gateway in front.
+By default the bridge listens on `127.0.0.1:18998`. To serve other machines set `CLASSIFIER_BRIDGE_BIND` to a reachable address (such as `0.0.0.0`) together with `CLASSIFIER_BRIDGE_ALLOW`, a comma-separated IP/CIDR allowlist (`127.0.0.1/32,192.168.5.0/24,10.7.0.0/24`). A non-loopback bind without an allowlist refuses to start; sources outside the allowlist get 403. Requests carry no authentication, so keep the bind on trusted networks. Upstream credentials come from the bridge's environment variables or key files; see `classifier-bridge.py` for the variables and default paths. Never bind it to a public interface without putting an authenticated gateway in front.
 
 Run its tests with:
 

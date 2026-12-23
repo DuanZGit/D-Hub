@@ -21,7 +21,7 @@
   GET  /judge/models 代理硅基流动 /v1/models
 透传与判档使用各自独立的熔断键，互不影响。
 """
-import hashlib, json, math, os, re, threading, time
+import hashlib, ipaddress, json, math, os, re, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
@@ -33,6 +33,8 @@ CACHE_TTL = float(ENV("CLASSIFIER_BRIDGE_CACHE_TTL", "3600"))
 COOLDOWN = float(ENV("CLASSIFIER_BRIDGE_COOLDOWN", "60"))
 UP_BIAS = float(ENV("CLASSIFIER_BRIDGE_UP_BIAS", "0.15"))   # 0 = 四舍五入；0.15 = x.35 起进位
 CTX_CHARS = int(ENV("CLASSIFIER_BRIDGE_CTX_CHARS", "600"))  # 每段上下文最多送多少字
+BIND = ENV("CLASSIFIER_BRIDGE_BIND", "127.0.0.1")  # 默认只听回环；绑到可达地址必须同时设 ALLOW
+ALLOW = [x.strip() for x in ENV("CLASSIFIER_BRIDGE_ALLOW", "").split(",") if x.strip()]
 
 SF_URL = "https://api.siliconflow.cn/v1/systemone"
 SF_MODEL = ENV("CLASSIFIER_BRIDGE_SF_MODEL", "SemIf")
@@ -552,8 +554,44 @@ def answer(raw, upstreams=None):
     return {"answers": answers}, idx, why
 
 
+def parse_allow(spec):
+    """把 IP/CIDR 白名单解析成网段；写错的条目直接抛 ValueError，不让桥带着半截白名单起来。"""
+    return [ipaddress.ip_network(x, strict=False) for x in spec]
+
+
+ALLOW_NETS = parse_allow(ALLOW)
+
+
+def bind_error(bind, nets):
+    """非回环绑定必须配白名单：没有鉴权的桥不能只听一个可达地址。返回错误文案，None 表示放行。"""
+    if bind in ("127.0.0.1", "::1", "localhost") or nets:
+        return None
+    return "CLASSIFIER_BRIDGE_BIND=%s 需要同时设置 CLASSIFIER_BRIDGE_ALLOW（逗号分隔 IP/CIDR）" % bind
+
+
+def client_allowed(addr, nets):
+    """白名单为空时放行（仅默认回环监听会走到）；非空时只放行网段内的来源地址。"""
+    if not nets:
+        return True
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return any(ip in net for net in nets)
+
+
 class H(BaseHTTPRequestHandler):
+    def _denied(self):
+        host = self.client_address[0]
+        if client_allowed(host, ALLOW_NETS):
+            return False
+        log("DENY %s %s" % (host, self.path))
+        return True
+
     def do_POST(self):
+        if self._denied():
+            self._send(json.dumps({"error": "forbidden"}).encode(), 403)
+            return
         t0 = time.time()
         n = int(self.headers.get("Content-Length", 0) or 0)
         raw = self.rfile.read(n) or b"{}"
@@ -579,6 +617,9 @@ class H(BaseHTTPRequestHandler):
         self._send(json.dumps(body).encode())
 
     def do_GET(self):
+        if self._denied():
+            self._send(json.dumps({"error": "forbidden"}).encode(), 403)
+            return
         path = self.path.split("?", 1)[0]
         if path.startswith("/stats"):
             down = {k: round(v - time.time()) for k, v in _DOWN.items() if v > time.time()}
@@ -606,5 +647,8 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(ENV("CLASSIFIER_BRIDGE_PORT", "18998"))
-    log("BOOT pid=%d upstreams=%s state=%s" % (os.getpid(), ",".join(n for n, _ in UPSTREAMS), STATE_DIR))
-    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    err = bind_error(BIND, ALLOW_NETS)
+    if err:
+        raise SystemExit(err)
+    log("BOOT pid=%d bind=%s allow=%s upstreams=%s state=%s" % (os.getpid(), BIND, ",".join(ALLOW) or "-", ",".join(n for n, _ in UPSTREAMS), STATE_DIR))
+    ThreadingHTTPServer((BIND, port), H).serve_forever()
