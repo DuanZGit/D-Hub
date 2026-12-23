@@ -1549,7 +1549,7 @@
           </div>
           ${item.isDynamic ? `<button class="del-btn" onclick="removeDynamicItem('${item.id}')">删除此项</button>` : ""}
         </div>
-        <div class="item-desc">${escapeHtml(item.desc)}</div>
+        <div class="item-desc">${escapeHtml(item.desc).replace(/&lt;br&gt;/g, "<br>")}</div>
         ${mediaHtml}
         ${compareHtml}
         ${linksHtml}

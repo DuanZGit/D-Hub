@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-d-deck",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "Render choices that need the user's decision as an interactive HTML decision deck — cards, options, trade-offs, one-click fill/send in pi-web chat",
   "type": "module",
   "keywords": [
