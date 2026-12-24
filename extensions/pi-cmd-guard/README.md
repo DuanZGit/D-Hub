@@ -35,6 +35,7 @@ Masking afterwards is pointless — the value already left. This blocks **before
 | `cat <secret file>` | The file *is* the secret | `safe_inspect action=secret` (existence, length, sha8) |
 | Reading `/proc/*/environ` | Raw process environment bytes | `tr '\0' '\n' < /proc/PID/environ` piped to `cut -d= -f1` (names only) |
 | `grep` over the environment | Matching lines carry the values | `cut -d= -f1` first, then filter variable names |
+| Bare browser runs (`playwright` / `chromium` / `chrome-headless-shell`) | No MemoryMax=2G cap; Chromium can eat all the RAM | `~/.local/bin/browser-cap <command>` |
 
 ## Usage
 

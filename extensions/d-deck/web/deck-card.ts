@@ -349,7 +349,7 @@ const DECK_SVG_SEND =
 	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>';
 
 const CARD_EXTRA_CSS = `
-/* 提交按钮不浮动，放在卡片内容末尾；全屏按钮单独固定在左下角 */
+/* 提交按钮不浮动，放在卡片内容末尾；全屏按钮单独固定在左上角 */
 .card-action-bar {
   display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
   padding: 12px 16px 18px;
@@ -364,9 +364,11 @@ const CARD_EXTRA_CSS = `
 }
 .dock-fab.done-fab { opacity: .55; pointer-events: none; }
 .dock-fab.fs-fab {
-  left: 14px; right: auto; bottom: 14px;
+  left: 14px; right: auto; top: 12px; bottom: auto;
   padding: 9px 11px; opacity: .72;
 }
+/* 全屏按钮占左上角，给标题让出位置 */
+body { padding-top: 30px; }
 .dock-fab.fs-fab:hover { opacity: 1; }
 `;
 

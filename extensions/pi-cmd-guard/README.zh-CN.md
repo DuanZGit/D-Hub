@@ -35,6 +35,7 @@
 | `cat <密钥文件>` | 文件内容就是明文密钥 | `safe_inspect action=secret`（存在/长度/sha8） |
 | 读 `/proc/*/environ` | 进程环境块原始字节 | `tr '\0' '\n' < /proc/PID/environ` 接 `cut -d= -f1`（只看变量名） |
 | `grep` 全环境 | 命中行把值一起打出来 | 先用 `cut -d= -f1` 只取变量名，再筛 |
+| 裸跑浏览器（`playwright` / `chromium` / `chrome-headless-shell`） | 没有 MemoryMax=2G 兜底，Chromium 会吃掉整机内存 | `~/.local/bin/browser-cap <原命令>` |
 
 ## 用法
 

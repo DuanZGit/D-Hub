@@ -18,7 +18,7 @@ type BlockReason = {
   alt: string;
 };
 
-type WorkflowRule = BlockReason & { pattern: RegExp };
+type WorkflowRule = BlockReason & { pattern: RegExp; skipIf?: RegExp };
 
 // 这两类命令必须走唯一安全入口；密钥相关的底层规则仍在 Rust core 里。
 const WORKFLOW_RULES: WorkflowRule[] = [
@@ -34,6 +34,14 @@ const WORKFLOW_RULES: WorkflowRule[] = [
     alt: "node ~/projects/D-Hub/scripts/patch-gate.mjs（默认预检→备份→应用→安全重启→验收；--check 只预检）",
     pattern:
       /(?:^|[;&|(]\s*|\bsudo\s+)(?:python3?(?:\.\d+)?\s+[^\n|;&]*\.cn-patches\/apply\.py\b|(?:[^\s|;&]*\/)?\.cn-patches\/apply\.py\b)/,
+  },
+  {
+    name: "裸跑浏览器（没套 2G 上限）",
+    why: "Chromium 会吃掉整机内存；不套 browser-cap 就没有 MemoryMax=2G 兜底，还会经 D-Bus 自建 scope 逃出限制",
+    alt: "~/.local/bin/browser-cap <原命令>（systemd-run --scope -p MemoryMax=2G 并清掉 DBUS_SESSION_BUS_ADDRESS）",
+    pattern:
+      /(?:^|[;&|(]\s*|\bsudo\s+)(?:(?:npx|pnpm\s+exec|yarn|python3?(?:\.\d+)?\s+-m)\s+)?(?:playwright\b|(?:[^\s|;&]*\/)?(?:chromium|chromium-browser|chrome-headless-shell|headless_shell|google-chrome|google-chrome-stable)\b)/,
+    skipIf: /\bbrowser-cap\b/,
   },
 ];
 
@@ -70,6 +78,7 @@ function stripQuoted(input: string): string {
 export function piCmdGuardCheck(command: string): string {
   const probe = stripQuoted(command);
   for (const rule of WORKFLOW_RULES) {
+    if (rule.skipIf && rule.skipIf.test(probe)) continue;
     if (rule.pattern.test(probe)) {
       return JSON.stringify({ name: rule.name, why: rule.why, alt: rule.alt });
     }
