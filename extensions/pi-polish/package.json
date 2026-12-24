@@ -1,0 +1,32 @@
+{
+  "name": "@duanz/pi-polish",
+  "version": "1.0.0",
+  "description": "Behaviour polish for Pi in one extension — bash head+tail output, timeout that spares background jobs, edit diff, progress collapse, recovery check",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi-web"
+  ],
+  "license": "MIT",
+  "author": "DuanZ",
+  "homepage": "https://github.com/DuanZGit/D-Hub/tree/master/extensions/pi-polish",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuanZGit/D-Hub.git",
+    "directory": "extensions/pi-polish"
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

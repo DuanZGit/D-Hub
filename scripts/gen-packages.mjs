@@ -42,6 +42,8 @@ const exts = {
     { files: ["index.ts", "src", "assets", "README.md", "README.zh-CN.md"] },
   ],
   "goal-guard": ["Pin this session's goal into every system prompt with /goal, so long sessions stop drifting off-topic", "extensions/goal-guard", "./index.ts"],
+  "pi-secret-mask": ["Mask secrets before they reach LLM providers (Chinese fork of pi-secret-mask): placeholders to the model, real values in bash/write, output masked back", "extensions/pi-secret-mask", "./extensions/pi-secret-mask.ts", { pkgName: "@duanz/pi-secret-mask", noImage: true, noRustCore: true, files: ["extensions", "src", "README.md", "README.zh-CN.md", "cn-patch.py", "sync-cn.sh"], peerDependencies: { "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "typebox": "*" } }],
+  "pi-polish": ["Behaviour polish for Pi in one extension — bash head+tail output, timeout that spares background jobs, edit diff, progress collapse, recovery check", "extensions/pi-polish", "./index.ts", { pkgName: "@duanz/pi-polish", noImage: true, noRustCore: true }],
   "pi-cmd-guard": ["Blocks commands that would leak secrets or break things: cat .env, bare env, systemctl restart pi-web", "extensions/pi-cmd-guard", "./index.ts"],
   "pi-web-patch-keeper": ["Local pi-web patches survive upgrades: this extension replays them automatically on load, idempotently", "extensions/pi-web-patch-keeper", "./index.ts"],
   "skill-search": ["On-demand lookup over all local skills — returns which skill fits and its SKILL.md path, without loading the whole catalog", "extensions/skill-search", "./index.ts", { typebox: true }],
