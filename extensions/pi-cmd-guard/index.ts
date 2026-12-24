@@ -40,7 +40,7 @@ const WORKFLOW_RULES: WorkflowRule[] = [
     why: "Chromium 会吃掉整机内存；不套 browser-cap 就没有 MemoryMax=2G 兜底，还会经 D-Bus 自建 scope 逃出限制",
     alt: "~/.local/bin/browser-cap <原命令>（systemd-run --scope -p MemoryMax=2G 并清掉 DBUS_SESSION_BUS_ADDRESS）",
     pattern:
-      /(?:^|[;&|(]\s*|\bsudo\s+)(?:(?:npx|pnpm\s+exec|yarn|python3?(?:\.\d+)?\s+-m)\s+)?(?:playwright\b|(?:[^\s|;&]*\/)?(?:chromium|chromium-browser|chrome-headless-shell|headless_shell|google-chrome|google-chrome-stable)\b)/,
+      /(?:^|[;&|(]\s*|\bsudo\s+)(?:(?:npx|pnpm\s+exec|yarn|python3?(?:\.\d+)?\s+-m)\s+)?(?:[^\s|;&]*\/)?(?:playwright|chromium|chromium-browser|chrome-headless-shell|headless_shell|google-chrome|google-chrome-stable)\b/,
     skipIf: /\bbrowser-cap\b/,
   },
 ];
