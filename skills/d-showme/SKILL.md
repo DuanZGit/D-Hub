@@ -218,6 +218,8 @@ pi-web 只把 **`write` / `edit` / `apply_patch` 调用过的路径**当附件�
 
 **页内跳转别用裸 `#锚点`**：pi-web 预览是沙箱 iframe，`<a href="#...">` 会触发跨文档导航被拒（灰页），相对文件链接也跳不了。页内定位用 `button` + `scrollIntoView()`；`am.mjs` 生成的页面已带点击拦截脚本（`amLinkNotice`），手写页要自己带。`audit_html.py` 会报裸锚点。
 
+**`am.mjs` 的本地补丁**：除锚点拦截外，手机端（≤760px）工具栏换行并自带底色、Markdown 表格堆叠成卡片、explorer「适应窗口」可缩到全图。再同步上游 `am.mjs` 时这两处补丁要一起回灌。
+
 ### 手机端验收（390px）
 
 1. **390 CSS px 下**没有重叠、裁切、整页横向滚动，主按钮够得着。
