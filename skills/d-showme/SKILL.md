@@ -148,16 +148,22 @@ A -> B: 标签
 AM_EOF
 ```
 
-- **frontmatter**：`template: sheet`（一屏总览，默认）或 `doc`（线性讲解，3+ 节带目录轨）；`theme: auto|blueprint|shadcn|paper`；`cols`、`file`、`subtitle`。
-- **面板**：`## A 标题 {span=2}`；面板字母可省；`{bare}` 去掉标题栏。
-- **组件按信息形状选**：`flow` / `state` / `er` / `class` / `api` / `sequence` / `tree` / `timeline` / `limits` / `chart` / `annot` / `kv` / `callout` / `ask` / `steps` / `diff`，以及 markdown 表格（状态列写 `ok/no/warn`）。
-- **`ask` 组件**：用户必须先拍板的分叉，写成卡片（`* 推荐项 \| 说明`、`- 其他项`）。
+- **frontmatter**：`template: sheet`（一屏总览，默认）、`doc`（线性讲解，3+ 节带目录轨，`outline: left|right`）或 `explorer`（交互式架构浏览：每个 `##` 是一层，一层一个 `flow` + 一个 `steps`，`### 项` 写细节，节点名等于另一层标题就能下钻；写前先跑 `am help explorer`）；`theme: auto|blueprint|shadcn|paper`；`cols`、`file`、`subtitle`、`source`。
+- **面板**：`## A 标题 {span=2}`；面板字母可省；`{bare}` 去掉标题栏；表格后 `{table sort filter}` 开启排序与筛选。
+- **组件按信息形状选**：`flow` / `state` / `er` / `class` / `api` / `sequence` / `tree` / `timeline` / `limits` / `chart`（`bar|line|pie`，首行 `| p50 | p95` 命名系列）/ `annot` / `kv` / `callout` / `ask` / `steps` / `diff`（`file=路径`），以及 markdown 表格（状态列写 `ok/no/warn`）。
+- **结构改动**：`flow` / `state` / `tree` / `er` / `api` 行首写 `+ ` 新增、`- ` 删除、`~ ` 改动，页面自带 Changes 视图和 Before/After 切换；代码差异用 `diff` 块。
+- **`ask` 组件**：用户必须先拍板的分叉，写成卡片（`* 推荐项 \| 说明`、`- 其他项`）；选项下缩进 `:::` 块加预览，加 `cards` 排成网格。`mirror_asks` 默认开：宿主有提问工具时，回复后把页面里的 ask 镜像成提问；CLI 打出 `! Ask mirroring is off` 就不镜像。
+- **图片**：只放本地文件，alt 写「这张图展示什么」；页面里点图或按 Enter/Space 放大，Esc 关闭。
+- **设置**：`am config set` 支持 `open` / `theme` / `mode` / `style` / `scale` / `voice` / `update_check` / `close_after_reply` / `comments_open` / `mirror_asks` / `resize`（doc/sheet 页加页面宽度菜单）/ `colophon`；说明见 `references/am/settings.md`。
 - **改一个面板不重排全页**：`node scripts/am.mjs patch page.html --panel "面板标题"`。
 - **受控语言检查**：`render` 默认只警告；`--style strict` 不达标不出页。规则来自 ASD-STE100：一句一事、结论先行、不复述、不说「我读了文件」。
 - 语法全文：`node scripts/am.mjs help format`、`am help <组件>`、`am list`；原技能说明见 `references/borrowed/answer-me-with-html.md`。
 
 **什么时候走快路，什么时候套模板**：一页纸、文字+图为主、不需要自播放/强交互 → 快路；
 要动效、可调参数、自播放、拓扑点选 → 走上面的展示台骨架。两条路的交付规则（bundle、write 登记）相同。
+有层级、每个部件要超过一行解释的系统 → 快路里的 `explorer` 模板。
+
+**讲解视频**：`am video`（3Blue1Brown 风格）仅在用户明确要视频时用；配音默认 ElevenLabs（有 key 时），否则系统语音，都没有就只出字幕；ElevenLabs 拒用默认语音时整片改用系统语音，CLI 会打 `! ElevenLabs refused…` 提醒，要转告用户。详见 `references/am/video.md`。
 
 ## 图：工具与尺寸
 
@@ -264,5 +270,5 @@ pi-web 只把 **`write` / `edit` / `apply_patch` 调用过的路径**当附件�
 ## 借鉴与出处
 
 - 骨架、阶梯、模板与脚本来自 [humanlayer/skills](https://github.com/humanlayer/skills) 的 `show-me`（pin `653b641`），本地改写并更名为 `d-showme`。
-- **answer-me-with-html**：草稿→CLI 排版、组件库、STE 受控语言检查、面板 patch —— `scripts/am.mjs`、`references/am/`、`licenses/OFL-Bangers.txt`、`references/borrowed/answer-me-with-html.md`。
+- **answer-me-with-html**（同步至 0.6.6）：草稿→CLI 排版、组件库、STE 受控语言检查、面板 patch、explorer 模板 —— `scripts/am.mjs`、`references/am/`、`licenses/OFL-Bangers.txt`、`references/borrowed/answer-me-with-html.md`。
 - **pdf-to-interactive-web**：读法分类、事实账本、≤7 场景 / ≤2500 字约束、`audit_html.py` —— `references/pdf/`、`scripts/audit_html.py`、`references/borrowed/pdf-to-interactive-web.md`。
