@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-secret-mask",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mask secrets before they reach LLM providers (Chinese fork of pi-secret-mask): placeholders to the model, real values in bash/write, output masked back",
   "type": "module",
   "keywords": [

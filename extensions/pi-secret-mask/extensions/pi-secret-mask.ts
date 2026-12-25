@@ -25,6 +25,7 @@ import {
   isPublicDotenvEntry,
   loadDotenvPaths,
   maskDeepFreeform,
+  maskJsonText,
   registerSources,
   type MaskOptions,
 } from "../src/mask-engine.ts";
@@ -391,7 +392,7 @@ export default function (pi: any) {
         }
       } else if (m.type === "function_call" && typeof m.arguments === "string") {
         // Function arguments are JSON text that may embed secrets.
-        m.arguments = maskText(m.arguments);
+        m.arguments = maskJsonText(m.arguments, maskText);
       } else if (m.type === "message" && Array.isArray(m.content)) {
         maskBlocks(m.content);
       }
@@ -410,7 +411,7 @@ export default function (pi: any) {
       if (Array.isArray(m.tool_calls)) {
         for (const tc of m.tool_calls) {
           if (tc?.function && typeof tc.function.arguments === "string") {
-            tc.function.arguments = maskText(tc.function.arguments);
+            tc.function.arguments = maskJsonText(tc.function.arguments, maskText);
           }
           // OpenAI Chat custom tool call (P0-18).
           if (tc?.custom && typeof tc.custom.input === "string") {
@@ -422,7 +423,7 @@ export default function (pi: any) {
       if (Array.isArray(m.toolCalls)) {
         for (const tc of m.toolCalls) {
           if (tc?.function && typeof tc.function.arguments === "string") {
-            tc.function.arguments = maskText(tc.function.arguments);
+            tc.function.arguments = maskJsonText(tc.function.arguments, maskText);
           }
         }
       }

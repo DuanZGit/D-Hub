@@ -359,6 +359,23 @@ export function maskDeepFreeform(value: unknown, fn: (text: string) => string): 
 }
 
 /**
+ * Mask a JSON-text field (tool-call arguments). Masking the raw JSON string can
+ * swallow a trailing `\` escape (e.g. a pattern capturing up to the closing
+ * quote), leaving invalid JSON that strict providers reject with 400
+ * invalid_request. Mask the parsed strings and re-serialize instead.
+ */
+export function maskJsonText(text: string, fn: (text: string) => string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return fn(text);
+  }
+  if (maskDeepFreeform(parsed, fn)) return JSON.stringify(parsed);
+  return text;
+}
+
+/**
  * Walk objects/arrays and apply fn to string fields. Returns whether anything changed.
  * Image/binary nodes (type "image"/"input_image") are skipped so base64 data is never touched.
  */
