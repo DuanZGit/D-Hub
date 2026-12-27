@@ -32,6 +32,8 @@ For the `magpie` provider, this extension does not classify the turn. Magpie is 
 
 Magpie's `decide=` URL is the integration point for a shared external classifier. Magpie does not expose a plugin registration API for new `decide` classifiers; gateway middleware is not the classifier extension point.
 
+After each assistant message the extension reads Magpie's routing log (`~/.config/magpie/routing/<YYYY-MM-DD>.jsonl`) and shows what the gateway picked: `Magpie · high · tier 2` (tier is the classifier's 0–3 score), `Magpie · 直通 max` when the gateway passed Pi's effort through without judging, or `Magpie · gateway decides` when no routing line matched. Set `MAGPIE_ROUTING_DIR` if the routing log lives elsewhere.
+
 ## Commands and settings
 
 - `/effort` — show state and current level
@@ -42,6 +44,7 @@ Magpie's `decide=` URL is the integration point for a shared external classifier
 - `D_EFFORT_URL` — optional SystemOne-compatible bridge endpoint
 - `D_EFFORT_MAGPIE_PROVIDERS` — provider IDs that remain Magpie-owned (default `magpie`)
 - `D_EFFORT_MODEL_MAP` — per-model four-tier mapping
+- `MAGPIE_ROUTING_DIR` — Magpie routing-log directory (default `~/.config/magpie/routing`)
 
 When the classifier times out or returns an invalid response, the extension keeps the current level. It never silently lowers the level on failure.
 

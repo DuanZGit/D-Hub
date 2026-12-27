@@ -1,5 +1,8 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/pi-ai";
+import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 type Level = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 type Model = Parameters<typeof getSupportedThinkingLevels>[0];
@@ -103,6 +106,69 @@ function owner(model: Model): boolean {
 	return providers.includes(model.provider);
 }
 
+type MagpieRoute = { pick?: string; effort?: string; score?: number };
+
+function localDay(date: Date): string {
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function tail(file: string, maxBytes: number): string[] {
+	let fd: number | undefined;
+	try {
+		fd = openSync(file, "r");
+		const size = fstatSync(fd).size;
+		const start = Math.max(0, size - maxBytes);
+		const buffer = Buffer.alloc(size - start);
+		readSync(fd, buffer, 0, buffer.length, start);
+		const lines = buffer.toString("utf8").split("\n");
+		if (start > 0) lines.shift();
+		return lines;
+	} catch {
+		return [];
+	} finally {
+		if (fd !== undefined) closeSync(fd);
+	}
+}
+
+/**
+ * Magpie writes one routing-log line per upstream request. The gateway's tier pick is rule.pick; the
+ * classifier's 0..3 score sits on the line that made the decision, later requests of the turn hold it.
+ */
+function magpieRoute(responseId: string | undefined, sessionId: string, now = new Date()): MagpieRoute | undefined {
+	const dir = process.env.MAGPIE_ROUTING_DIR ?? join(homedir(), ".config", "magpie", "routing");
+	const days: [string, number][] = [[localDay(now), 4 << 20], [localDay(new Date(now.getTime() - 86400000)), 512 << 10]];
+	let matched: MagpieRoute | undefined;
+	let sessionRoute: MagpieRoute | undefined;
+	let score: number | undefined;
+	for (const [day, maxBytes] of days) {
+		const lines = tail(join(dir, `${day}.jsonl`), maxBytes);
+		for (let i = lines.length - 1; i >= 0; i--) {
+			const line = lines[i];
+			if (!line.trim()) continue;
+			let entry: any;
+			try { entry = JSON.parse(line); } catch { continue; }
+			const rule = entry.rule ?? {};
+			const pick = typeof rule.pick === "string" ? rule.pick : undefined;
+			const effort = typeof rule.effort === "string" ? rule.effort : undefined;
+			if (entry.session === sessionId) {
+				if (score === undefined && typeof rule.classified?.score === "number") score = rule.classified.score;
+				if (!sessionRoute && (pick || effort)) sessionRoute = { pick, effort };
+			}
+			if (responseId && !matched && entry.responseId === responseId) matched = { pick, effort };
+		}
+	}
+	const route = responseId ? matched : sessionRoute;
+	return route ? { ...route, score } : undefined;
+}
+
+function magpieStatus(route: MagpieRoute | undefined): string {
+	if (!route) return "Magpie · gateway decides";
+	if (route.pick) return route.score !== undefined ? `Magpie · ${route.pick} · tier ${route.score}` : `Magpie · ${route.pick}`;
+	if (route.effort) return `Magpie · 直通 ${route.effort}`;
+	return "Magpie · gateway decides";
+}
+
 /** A deadline bounds discovery, authentication and transport, including adapters that ignore AbortSignal. */
 async function classify(registry: Registry, state: State, sessionId: string, turnSignal?: AbortSignal): Promise<Decision> {
 	const timeout = Number(process.env.D_EFFORT_TIMEOUT_MS ?? "1800");
@@ -199,6 +265,24 @@ export default function dEffort(pi: ExtensionAPI) {
 			if (epoch === generation) ctx.ui.setStatus("d-effort", "unavailable · current level retained");
 		}
 	});
+	const showMagpie = (ctx: ExtensionContext, responseId: string | undefined, sessionId: string, epoch: number, attempt = 0) => {
+		if (epoch !== generation || ctx.sessionManager.getSessionId() !== sessionId) return;
+		const route = magpieRoute(responseId, sessionId);
+		// The routing-log line can land a few ms after message_end.
+		if (!route && attempt < 4) {
+			setTimeout(() => showMagpie(ctx, responseId, sessionId, epoch, attempt + 1), 150 * (attempt + 1));
+			return;
+		}
+		if (epoch !== generation) return;
+		ctx.ui.setStatus("d-effort", magpieStatus(route));
+	};
+	pi.on("message_end", (event, ctx) => {
+		const message = event.message as any;
+		if (message?.role !== "assistant" || !ctx.model?.reasoning || !owner(ctx.model)) return;
+		if (latest(ctx.sessionManager.getBranch(), MODE)?.automatic === false) return;
+		const responseId = typeof message.responseId === "string" ? message.responseId : undefined;
+		showMagpie(ctx, responseId, ctx.sessionManager.getSessionId(), generation);
+	});
 }
 
-export const __test = { supported, chooseLevel, scoreOf, mappingOf, textOf, history, classify, owner };
+export const __test = { supported, chooseLevel, scoreOf, mappingOf, textOf, history, classify, owner, magpieRoute, magpieStatus };

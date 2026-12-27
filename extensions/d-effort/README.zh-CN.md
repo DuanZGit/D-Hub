@@ -36,6 +36,8 @@ D_EFFORT_MODEL_MAP='{"openai/gpt-5.1":["low","medium","high","high"],"deepseek/e
 
 Magpie 的 `decide=` 外接服务是共享分类器的接入点。Magpie 没有注册自定义 `decide` 分类器的插件接口；Gateway Middleware 也不是分类器扩展点。
 
+每条 assistant 消息结束后，扩展读取 Magpie 的路由日志（`~/.config/magpie/routing/<YYYY-MM-DD>.jsonl`）显示网关的判档结果：`Magpie · high · tier 2`（tier 是分类器的 0–3 分），网关没判档、按 Pi 请求档位直通时显示 `Magpie · 直通 max`，没匹配到记录时保持 `Magpie · gateway decides`。路由日志不在默认位置时用 `MAGPIE_ROUTING_DIR` 指定。
+
 ## 命令和设置
 
 - `/effort`：查看自动状态和当前档位
@@ -46,6 +48,7 @@ Magpie 的 `decide=` 外接服务是共享分类器的接入点。Magpie 没有�
 - `D_EFFORT_URL`：可选的 SystemOne 兼容服务地址
 - `D_EFFORT_MAGPIE_PROVIDERS`：由 Magpie 自己判档的 provider ID，默认 `magpie`
 - `D_EFFORT_MODEL_MAP`：按模型自定义四档映射
+- `MAGPIE_ROUTING_DIR`：Magpie 路由日志目录，默认 `~/.config/magpie/routing`
 
 判档服务超时、报错或响应无效时，保持当前档位，不会静默降档。
 
