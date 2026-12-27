@@ -130,7 +130,7 @@ export default function dDeck(pi: ExtensionAPI) {
 			"一卡一事：每个独立分叉一张卡；选项写清代价，推荐项 recommended: true（单选卡只能一个）。",
 			"badge 含义：a 立即做 / b 需权衡 / c 需给信息 / d 你来办。",
 			"灵活用法：卡内可用 compare 表 / subItems / image / gallery / links / macros 搭配；结构化字段不够用时把整篇 deck.py 简写稿塞进 rawSpec，或在卡内用 rawLines 追加任意简写稿行。",
-			"出卡后回复只给决策台的 Markdown 链接（格式 `[打开决策台](/abs/path/to/deck.html)`），不要只写裸路径，等用户选择确认后再动手。",
+			"出卡后回复一句话即可（说明卡片已出、等用户拍板），不要附决策台链接或路径，等用户选择确认后再动手。",
 			"pi-web 里决策台会以对话内卡片出现，用户可在卡片上直接「填入输入框」或「直接发送」，不用再让用户复制粘贴。",
 		],
 		parameters: Type.Object({
@@ -319,7 +319,7 @@ export default function dDeck(pi: ExtensionAPI) {
 							type: "text",
 							text:
 								`${summaryLine}\n` +
-								"卡片已显示在对话里：用户可点「填入输入框」或「直接发送」，也可以不理卡片直接继续发消息。不要等卡片回应。回复里不用再附决策台链接（卡片左下角有全屏按钮），等用户选择确认后再动手。\n" +
+								"卡片已显示在对话里：用户可点「填入输入框」或「直接发送」，也可以不理卡片直接继续发消息。不要等卡片回应。回复里不用再附决策台链接（卡片左上角有全屏按钮），回复一句话即可，等用户选择确认后再动手。\n" +
 								`${tail}`.trimStart(),
 						},
 					],
