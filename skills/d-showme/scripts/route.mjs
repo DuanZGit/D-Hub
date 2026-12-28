@@ -63,6 +63,15 @@ const ROUTES = [
     how: "复制 → 只换那一句与署名",
   },
   {
+    id: "showcase-report",
+    weight: 1.2,
+    file: "templates/showcase-report.html",
+    title: "展示台 · 实测报告",
+    fit: ["实测", "调研", "报告", "基准", "benchmark", "提速", "指标对比", "明细", "结论"],
+    why: "结论已定的实测/调研报告：首屏结论 + 可切换指标对比条 + 可排序明细表",
+    how: "复制 → 改页头文案、METRICS/SERIES 数据与正文两节",
+  },
+  {
     id: "showcase-board",
     file: "templates/showcase-board.html",
     title: "展示台 · 方块榜",

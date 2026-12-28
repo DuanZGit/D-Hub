@@ -103,6 +103,7 @@ node scripts/route.mjs "<你要讲的内容，一句话>"     # 1 个推荐 + 2 
 |---|---|---|
 | 要用户勾选 / 复制指令 | `~/.pi/agent/templates/decision-deck-template.html` 决策台 | 卡片多选 + 实时拼提示词 |
 | 已定结论的排名 / 倍数 / 占比 | `templates/showcase-board.html` 方块榜 | 方块数即数值 + 基准虚线 |
+| 实测 / 调研报告：结论 + 多指标对比 | `templates/showcase-report.html` 报告台 | 首屏结论 + 可切换指标对比条 + 可排序明细表 |
 | 有因果或时间顺序 | `templates/showcase-narrative.html` 叙事 | 时间轴播放 + 每幕重放动画 |
 | 有参数可调、结果跟着变 | `templates/showcase-dashboard.html` 仪表盘 | 滑杆 → 实时重算 |
 | 谁连着谁，且节点细节多 | `templates/showcase-topology.html` 拓扑 | 点节点出详情 + 请求沿链走 |
@@ -160,7 +161,7 @@ AM_EOF
 - 语法全文：`node scripts/am.mjs help format`、`am help <组件>`、`am list`；原技能说明见 `references/borrowed/answer-me-with-html.md`。
 
 **什么时候走快路，什么时候套模板**：一页纸、文字+图为主、不需要自播放/强交互 → 快路；
-要动效、可调参数、自播放、拓扑点选 → 走上面的展示台骨架。两条路的交付规则（bundle、write 登记）相同。
+要动效、可调参数、自播放、拓扑点选 → 走上面的展示台骨架；实测 / 调研报告（结论 + 多指标对比 + 明细）→ `templates/showcase-report.html`。两条路的交付规则（bundle、write 登记）相同。
 有层级、每个部件要超过一行解释的系统 → 快路里的 `explorer` 模板。
 
 **讲解视频**：`am video`（3Blue1Brown 风格）仅在用户明确要视频时用；配音默认 ElevenLabs（有 key 时），否则系统语音，都没有就只出字幕；ElevenLabs 拒用默认语音时整片改用系统语音，CLI 会打 `! ElevenLabs refused…` 提醒，要转告用户。详见 `references/am/video.md`。

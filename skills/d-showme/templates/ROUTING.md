@@ -33,6 +33,7 @@ D 空间距离（景深视差 / 隧道穿梭）。
 | 内容 | 模板 | 交互 |
 |---|---|---|
 | 排名 / 倍数 / 占比，结论已定 | `showcase-board.html` | 方块数即数值，基准虚线 |
+| 实测 / 调研报告：结论已定，多个对象在多指标上对比 | `showcase-report.html` | 切换指标看对比条，点表头排序 |
 | 有因果或时间顺序 | `showcase-narrative.html` | 时间轴播放，每幕重放 |
 | 有参数可调、结果跟着变 | `showcase-dashboard.html` | 滑杆 → 实时重算 |
 | 谁连着谁，节点细节多 | `showcase-topology.html` | 点节点出详情，请求沿链走 |
