@@ -225,9 +225,9 @@ function restartService() {
   execSync(`systemctl --user restart ${SERVICE}`, { stdio: "ignore" });
 }
 
-async function runDaemon(port, callerSessionId, delaySeconds, reason = "") {
+async function runDaemon(port, callerSessionId, delaySeconds, reason = "", force = false) {
   const cleanReason = String(reason || "").replace(/\s+/g, " ").trim().slice(0, 200);
-  log(`=== 安全重启守护进程启动 (port=${port}, caller=${callerSessionId || "none"}, delay=${delaySeconds}s, reason=${cleanReason || "none"}) ===`);
+  log(`=== 安全重启守护进程启动 (port=${port}, caller=${callerSessionId || "none"}, delay=${delaySeconds}s, reason=${cleanReason || "none"}, force=${force}) ===`);
 
   const base = `http://127.0.0.1:${port}`;
   const activeSessions = [];
@@ -255,8 +255,12 @@ async function runDaemon(port, callerSessionId, delaySeconds, reason = "") {
       }
     }
   } catch (err) {
-    log(`扫描运行中会话失败，取消重启以保全任务: ${describeFetchError(err)}`);
-    return;
+    if (!force) {
+      log(`扫描运行中会话失败，取消重启以保全任务: ${describeFetchError(err)}`);
+      return;
+    }
+    // --force：服务卡死/无响应时 API 本来就读不到，没有快照也要重启，否则探针永远救不回来
+    log(`扫描运行中会话失败，--force 跳过快照继续重启（重启后无法自动接续，需人工续跑）: ${describeFetchError(err)}`);
   }
 
   // 1b. 兜底：挂着活跃子代理的父会话即使 isPromptRunning 读不到/为 false 也必须纳入，
@@ -453,6 +457,7 @@ async function main() {
   const args = process.argv.slice(2);
   const isDaemon = args.includes("--daemon");
   const dryRun = args.includes("--dry-run");
+  const force = args.includes("--force");
 
   let delay = 3;
   const delayIdx = args.indexOf("--delay");
@@ -482,7 +487,7 @@ async function main() {
   }
 
   if (isDaemon) {
-    await runDaemon(port, caller, delay, reason);
+    await runDaemon(port, caller, delay, reason, force);
     process.exit(0);
   }
 
@@ -498,12 +503,15 @@ async function main() {
     String(delay),
     ...(caller ? ["--caller", caller] : []),
     ...(reason ? ["--reason", reason] : []),
+    ...(force ? ["--force"] : []),
   ];
 
   try {
     execSync(`systemd-run --user --unit=${unitName} ${daemonArgs.map(shellQuote).join(" ")}`, { stdio: "ignore" });
     console.log(
-      `[Safe-Restart] 已派发至独立单元 ${unitName}.service，服务将在 ${delay} 秒后重启并自动接续所有会话。`,
+      force
+        ? `[Safe-Restart] 已派发至独立单元 ${unitName}.service，服务将在 ${delay} 秒后重启（--force：接口读不到会话时也重启，不接续会话）。`
+        : `[Safe-Restart] 已派发至独立单元 ${unitName}.service，服务将在 ${delay} 秒后重启并自动接续所有会话。`,
     );
     process.exit(0);
   } catch (err) {
