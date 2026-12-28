@@ -177,7 +177,8 @@ function findNavigateRespondWith(src: string): {
   if (closeParen === -1) return null;
   let stmtEnd = closeParen + 1;
   if (src[stmtEnd] === ";") stmtEnd++;
-  const expr = src.slice(openParen + 1, closeParen).trim();
+  // 多行 respondWith(...) 的尾随逗号要剥掉，否则包进箭头函数体变成 (expr,) 语法错误
+  const expr = src.slice(openParen + 1, closeParen).trim().replace(/,\s*$/, "");
   return { stmtStart, stmtEnd, expr };
 }
 
