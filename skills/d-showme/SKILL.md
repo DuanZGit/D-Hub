@@ -219,7 +219,7 @@ pi-web 只把 **`write` / `edit` / `apply_patch` 调用过的路径**当附件�
 
 **页内跳转别用裸 `#锚点`**：pi-web 预览是沙箱 iframe，`<a href="#...">` 会触发跨文档导航被拒（灰页），相对文件链接也跳不了。页内定位用 `button` + `scrollIntoView()`；`am.mjs` 生成的页面已带点击拦截脚本（`amLinkNotice`），手写页要自己带。`audit_html.py` 会报裸锚点。
 
-**`am.mjs` 的本地补丁**：除锚点拦截外，手机端（≤760px）工具栏换行并自带底色、Markdown 表格堆叠成卡片、explorer「适应窗口」可缩到全图；动作层含缓动变量（`--am-ease-out` / `--am-ease-spring`）、玻璃工具栏、标题逐字入场（动画结束还原纯文本以保字偶距）、面板错峰、KV 数字滚动、表格排序 FLIP、复制按钮回弹、limits 条生长，以及 paper 纸纹与 blueprint 网格底；全部挂在 `prefers-reduced-motion: no-preference` 下。再同步上游 `am.mjs` 时这些补丁要一起回灌。
+**`am.mjs` 的本地补丁**：除锚点拦截外，手机端（≤760px）工具栏换行并自带底色、Markdown 表格堆叠成卡片、explorer「适应窗口」可缩到全图；动作层含缓动变量（`--am-ease-out` / `--am-ease-spring`）、玻璃工具栏、标题逐字入场（动画结束还原纯文本以保字偶距）、面板错峰、KV 数字滚动、表格排序 FLIP、复制按钮回弹、limits 条生长，以及 paper 纸纹与 blueprint 网格底；全部挂在 `prefers-reduced-motion: no-preference` 下。`html` / `svg` 围栏里的内联 `<script>` 会被收集进 CSP 哈希（只取非空脚本、忽略注释与 `<textarea>` 里的内容），可直接在围栏内写交互。再同步上游 `am.mjs` 时这些补丁要一起回灌。
 
 ### 手机端验收（390px）
 

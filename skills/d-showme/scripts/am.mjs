@@ -12510,7 +12510,7 @@ function renderDoc(source, overrides = {}, defaults2 = {}, { themes: themes2 = B
   const refWarnings = codeDir ? checkRefs([...doc2.intro, ...doc2.panels.flatMap((p) => p.blocks)], { baseDir: codeDir }) : [];
   const stats = { panels: doc2.panels.length, components: {}, code: [], codeWarnings: [], refWarnings, componentWarnings: [], htmlWarnings: [...notes], mathWarnings: [] };
   const ui = language.ui;
-  const ctx = { seq: 0, stats, errors, ui, dir: language.dir, scale, images: { baseDir, known: knownImages }, code: { baseDir: codeDir, known: knownCode } };
+  const ctx = { seq: 0, stats, errors, ui, dir: language.dir, scale, images: { baseDir, known: knownImages }, code: { baseDir: codeDir, known: knownCode } , inlineScripts: [] };
   const loose = doc2.intro.filter((b) => b.type === "fence" && COMPONENTS.get(b.lang)?.panelOnly);
   for (const b of loose) {
     errors.push(new RenderError(`${b.lang} belongs in a panel: put it under the ## heading of the panel the answer changes`, { line: b.line, component: b.lang, example: COMPONENTS.get(b.lang).example }));
@@ -12526,7 +12526,7 @@ function renderDoc(source, overrides = {}, defaults2 = {}, { themes: themes2 = B
   raiseAll(errors);
   const page = TEMPLATES[doc2.meta.template]({ meta: doc2.meta, introHtml, panels, ui, language });
   const body = language.dir === "rtl" ? isolateLtrRuns(page) : page;
-  const html = shell({ meta: doc2.meta, language, body, source, embedded: themes2.embedFor(doc2.meta.theme, "page"), update: update2, closeAfter, commentsOpen, colophon: colophon2, scale, resize });
+  const html = shell({ meta: doc2.meta, language, body, source, embedded: themes2.embedFor(doc2.meta.theme, "page"), update: update2, closeAfter, commentsOpen, colophon: colophon2, scale, resize, inlineScripts: ctx.inlineScripts });
   return { html, warnings, stats, meta: doc2.meta, language };
 }
 function hasVisuals({ intro, panels }) {
@@ -12602,11 +12602,10 @@ function embedImages(block2, html, ctx) {
 function renderFence(block2, ctx) {
   const { lang, args, text: text2, line } = block2;
   if (RAW_LANGS.has(lang)) {
-    if (lang === "html" || lang === "svg") {
-      const style = lang === "html" ? "|<style\\b[^>]*>[\\s\\S]*?(?:<\\/style\\s*>|$)" : "";
-      for (const match of text2.matchAll(new RegExp(`<!--[\\s\\S]*?(?:-->|$)|<textarea\\b[^>]*>[\\s\\S]*?(?:<\\/textarea\\s*>|$)${style}|<script\\b`, "gi"))) {
-        if (match[0].toLowerCase() !== "<script") continue;
-        ctx.stats.htmlWarnings?.push({ line: line + 1 + text2.slice(0, match.index).split("\n").length - 1, message: "this script will not run: the page allows only am's own scripts" });
+    if ((lang === "html" || lang === "svg") && ctx.inlineScripts) {
+      const cleaned = text2.replace(/<!--[\s\S]*?(?:-->|$)|<textarea\b[^>]*>[\s\S]*?(?:<\/textarea\s*>|$)/gi, "");
+      for (const match of cleaned.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+        if (match[1].trim()) ctx.inlineScripts.push(match[1]);
       }
     }
     return text2;
@@ -12737,7 +12736,7 @@ function scaleButtons(ui) {
   const button = (action, label, text2) => `<button class="am-btn" type="button" data-am="${action}" ${range} aria-label="${esc(label)}" title="${esc(label)}" hidden>${text2}</button>`;
   return `${button("scale-down", ui.scale.down, "A\u2212")}${button("scale-up", ui.scale.up, "A+")}`;
 }
-function shell({ meta, language, body, source, embedded, update: update2, closeAfter, commentsOpen, colophon: colophon2, scale, resize }) {
+function shell({ meta, language, body, source, embedded, update: update2, closeAfter, commentsOpen, colophon: colophon2, scale, resize, inlineScripts = [] }) {
   const { ui, labelKey } = language;
   const widthLabels = ui.width;
   const notice = updateNotice(ui, update2, labelKey);
@@ -12796,7 +12795,7 @@ ${RUNTIME_JS}${MOTION_JS}${ANCHOR_JS}${resizable ? WIDTH_JS : ""}${interactiveTa
 ${rootTag(root)}
 <head>
 <meta charset="utf-8">
-${cspMeta([script], { live: true })}
+${cspMeta([script, ...inlineScripts], { live: true })}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="Answer me with HTML ${VERSION}">
 <title>${esc(meta.title || "Answer me with HTML")}</title>
