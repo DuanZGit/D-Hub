@@ -32,6 +32,10 @@ const CARD_EXTRA_CSS = `
 }
 /* 全屏按钮占左上角，给标题让出位置 */
 body { padding-top: 30px; }
+.card-sent-note {
+  flex-basis: 100%; text-align: center; font-size: 12px;
+  color: var(--text-muted, #64748b); padding-top: 2px;
+}
 .dock-fab.fs-fab:hover { opacity: 1; }
 `;
 
@@ -147,7 +151,7 @@ export default function deckCard(card) {
 	} catch (e) {}
 
 	// 6) 交互：悬浮球 = 填入输入框；再加一颗 = 直接发送
-	const state = { waiting: !!card.waiting, action: "" };
+	const state = { waiting: card.waiting !== false, action: "" };
 
 	function deckToast(msg) {
 		try {
@@ -178,21 +182,39 @@ export default function deckCard(card) {
 		}
 		const copyBtn = document.getElementById("copy-btn");
 		if (copyBtn) copyBtn.onclick = null;
+		if (action === "send") {
+			const bar = document.querySelector(".card-action-bar");
+			if (bar && !bar.querySelector(".card-sent-note")) {
+				const note = document.createElement("div");
+				note.className = "card-sent-note";
+				note.textContent = "已发送，助手正在处理中…";
+				bar.appendChild(note);
+			}
+		}
 	}
 
 	function submit(action) {
-		if (!state.waiting || state.action) return;
+		if (state.action) return;
 		const prompt = currentPrompt();
 		if (!prompt || !prompt.trim()) {
 			deckToast("还没有可提交的内容");
 			return;
 		}
+		if (!state.waiting) {
+			deckToast("卡片还在同步，请再点一次");
+			return;
+		}
+		const accepted = card.done(JSON.stringify({ action, prompt }));
+		if (accepted === false) {
+			deckToast("卡片还在同步，请再点一次");
+			return;
+		}
 		state.action = action;
+		state.waiting = false;
+		markDone(action);
 		try {
 			if (typeof window.pushHistory === "function") window.pushHistory();
 		} catch (e) {}
-		card.done(JSON.stringify({ action, prompt }));
-		markDone(action);
 		deckToast(
 			action === "send" ? "已发送，助手接着执行" : "已填入对话框，确认后发送",
 		);
@@ -240,10 +262,15 @@ export default function deckCard(card) {
 	return {
 		update(next) {
 			if (!next) return;
-			if (next.waiting === false && state.waiting) {
+			if (state.action) return;
+			const nextWaiting = next.waiting !== false;
+			if (!nextWaiting && state.waiting) {
 				state.waiting = false;
-				if (!state.action) markDone("closed");
+				markDone("closed");
+				return;
 			}
+			// 卡片先挂载、请求 id 后到时，要能把可提交状态补回来（此前这里只处理 true→false）
+			state.waiting = nextWaiting;
 		},
 		dispose() {},
 	};

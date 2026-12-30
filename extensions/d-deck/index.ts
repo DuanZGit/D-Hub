@@ -307,7 +307,7 @@ export default function dDeck(pi: ExtensionAPI) {
 								pi.sendUserMessage(
 									`${picked.prompt}\n\n` +
 										`（以上是用户在决策台卡片上点「直接发送」确认的选择，按它执行；不用再问。）`,
-									{ deliverAs: "followUp" },
+									{ deliverAs: "steer" },
 								);
 							} catch {}
 						}
