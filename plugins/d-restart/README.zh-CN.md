@@ -28,7 +28,7 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 1. 调 pi-web 本地 API 列出所有正在跑任务的会话（`/api/agent/running`）；同时读 `subagentsActiveSessionIds`，把挂着活跃子代理的父会话兜底纳入（这类会话的 `isPromptRunning` 可能读不到）
 2. 把会话清单写进快照文件
 3. 等几秒，让触发重启的那个回复先落到磁盘
-4. 把 pi-web cgroup 里已脱离父进程的后台任务（`nohup ... &` 起的脚本等）搬进独立的 transient unit，重启后继续存活；迁出的进程写进快照，并在恢复通知里列出
+4. 把 pi-web cgroup 里已脱离父进程的后台任务（`nohup ... &` 起的脚本等）搬进共用的 transient unit `pi-web-orphans.service`，重启后继续存活；该单元跨重启复用，旧版本遗留的空占位单元 `pi-web-orphans-<时间戳>.service` 会被停掉。迁出的进程写进快照，并在恢复通知里列出
 5. 重启服务
 6. 轮询端口直到服务真的起来
 7. 给每个会话发一条「继续」指令，让它自己往下跑；如果带了重启原因，原因会写进这条通知。子代理不单独续跑——它的驱动者是父会话里那个已被打断的 Agent 工具调用
@@ -52,6 +52,7 @@ d-restart 把这件事变成一次无损交接：**重启前快照，重启后�
 node <包目录>/scripts/d-restart.mjs --delay 3 --caller <sessionId> --reason "更新插件"
 node <包目录>/scripts/d-restart.mjs --dry-run        # 只看当前有几个忙碌会话，不重启
 node <包目录>/scripts/d-restart.mjs --force --reason "健康探针：无响应"   # 接口读不到会话时也强制重启（服务卡死时用）
+node <包目录>/scripts/d-restart.mjs --cleanup-orphans-only   # 只停掉空的 pi-web-orphans-<时间戳> 占位单元，不重启
 ```
 
 ## 配置

@@ -28,7 +28,7 @@ d-restart turns that into a lossless handoff: **snapshot before, resume after**.
 1. Lists sessions currently running a task through pi-web's local API (`/api/agent/running`); also reads `subagentsActiveSessionIds` to force-include parent sessions with live subagents, whose `isPromptRunning` may be unreadable
 2. Writes the list into a snapshot file
 3. Waits a few seconds so the reply that triggered the restart lands on disk
-4. Moves background tasks already detached from their parent (scripts started with `nohup ... &`, etc.) out of the pi-web cgroup into a transient unit so they survive the restart; the moved processes are recorded in the snapshot and listed in the resume notice
+4. Moves background tasks already detached from their parent (scripts started with `nohup ... &`, etc.) out of the pi-web cgroup into the shared transient unit `pi-web-orphans.service` so they survive the restart; the unit is reused across restarts, and empty `pi-web-orphans-<timestamp>.service` placeholder units left by earlier versions are stopped. The moved processes are recorded in the snapshot and listed in the resume notice
 5. Restarts the service
 6. Polls the port until it is actually up
 7. Sends each session a "continue" instruction so it keeps going, including the restart reason when one was supplied. Subagents are not resumed on their own — their driver is the now-interrupted Agent tool call in the parent session
@@ -52,6 +52,7 @@ CLI flags:
 node <package>/scripts/d-restart.mjs --delay 3 --caller <sessionId> --reason "plugin update"
 node <package>/scripts/d-restart.mjs --dry-run        # list busy sessions without restarting
 node <package>/scripts/d-restart.mjs --force --reason "health probe: unresponsive"   # restart even if the API is unreachable (hung service)
+node <package>/scripts/d-restart.mjs --cleanup-orphans-only   # stop empty pi-web-orphans-<timestamp> placeholder units without restarting
 ```
 
 ## Configuration

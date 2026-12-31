@@ -401,8 +401,52 @@ async function runDaemon(port, callerSessionId, delaySeconds, reason = "", force
 
 // 把 pi-web.service cgroup 内已被 init 收养（PPID=1）的后台进程搬到独立 transient unit。
 // 只搬脱离父进程的孤儿：仍在跑的 bash 工具子进程、next-server 等不能动。
+// 2026-12-31：复用固定单元 pi-web-orphans.service，并回收历史空的 pi-web-orphans-<ts>.service，
+// 避免每次重启新增一个占位单元。
+const ORPHAN_UNIT = "pi-web-orphans";
+
+function orphanUnitProcs(unit) {
+  const cg = execSync(`systemctl --user show -p ControlGroup --value ${unit}`, { encoding: "utf8" }).trim();
+  if (!cg) return [];
+  return fs.readFileSync(`/sys/fs/cgroup${cg}/cgroup.procs`, "utf8").trim().split(/\s+/).filter(Boolean).map(Number);
+}
+
+function procCmdline(pid) {
+  try {
+    return fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
+function cleanupEmptyOrphanUnits() {
+  let units = [];
+  try {
+    units = execSync("systemctl --user list-units --all --plain --no-legend --type=service 'pi-web-orphans-*.service'", { encoding: "utf8" })
+      .trim().split("\n").filter(Boolean)
+      .map((line) => line.split(/\s+/).find((field) => field.endsWith(".service")) || "")
+      .filter(Boolean);
+  } catch {}
+  let freed = 0;
+  for (const unit of units) {
+    if (unit === `${ORPHAN_UNIT}.service`) continue;
+    try {
+      const real = orphanUnitProcs(unit).filter((pid) => !procCmdline(pid).startsWith("/bin/sleep infinity"));
+      if (real.length === 0) {
+        execSync(`systemctl --user stop ${unit}`, { stdio: "ignore" });
+        try { execSync(`systemctl --user reset-failed ${unit}`, { stdio: "ignore" }); } catch {}
+        freed++;
+      }
+    } catch (err) {
+      log(`回收空占位单元 ${unit} 失败: ${err.message}`);
+    }
+  }
+  if (freed > 0) log(`已回收 ${freed} 个空的 pi-web-orphans 占位单元`);
+}
+
 async function rescueOrphanProcesses() {
   const moved = [];
+  cleanupEmptyOrphanUnits();
   try {
     const cg = execSync(`systemctl --user show -p ControlGroup --value ${SERVICE}`, { encoding: "utf8" }).trim();
     const mainPid = Number(execSync(`systemctl --user show -p MainPID --value ${SERVICE}`, { encoding: "utf8" }).trim());
@@ -424,8 +468,12 @@ async function rescueOrphanProcesses() {
       } catch {}
     }
     if (orphans.length === 0) return moved;
-    const unit = `pi-web-orphans-${Date.now()}`;
-    execSync(`systemd-run --user --unit=${unit} /bin/sleep infinity`, { stdio: "ignore" });
+    const unit = ORPHAN_UNIT;
+    const active = execSync(`systemctl --user is-active ${unit}.service`, { encoding: "utf8" }).trim() === "active";
+    if (!active) {
+      try { execSync(`systemctl --user reset-failed ${unit}.service`, { stdio: "ignore" }); } catch {}
+      execSync(`systemd-run --user --unit=${unit} /bin/sleep infinity`, { stdio: "ignore" });
+    }
     let unitCg = "";
     for (let i = 0; i < 25 && !unitCg; i++) {
       await new Promise((r) => setTimeout(r, 200));
@@ -455,6 +503,10 @@ function shellQuote(s) {
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args.includes("--cleanup-orphans-only")) {
+    cleanupEmptyOrphanUnits();
+    return;
+  }
   const isDaemon = args.includes("--daemon");
   const dryRun = args.includes("--dry-run");
   const force = args.includes("--force");
