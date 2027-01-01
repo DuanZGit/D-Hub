@@ -1,6 +1,6 @@
 {
   "name": "@duanz/pi-d-deck",
-  "version": "1.0.21",
+  "version": "1.0.22",
   "description": "Render choices that need the user's decision as an interactive HTML decision deck — cards, options, trade-offs, one-click fill/send in pi-web chat",
   "type": "module",
   "keywords": [
@@ -35,7 +35,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.3"
+    "@duanz/pi-rust-core": "^1.0.4"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

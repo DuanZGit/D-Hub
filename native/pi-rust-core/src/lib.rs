@@ -3,6 +3,7 @@ mod d_live;
 mod d_restart;
 mod d_split;
 mod d_usage;
+mod d_showme;
 mod goal_guard;
 mod js_number;
 mod js_compat;
@@ -54,6 +55,16 @@ pub fn skill_trigger_should_block(tool_name: String, raw_input: String, gate_off
 #[napi]
 pub fn sol_pi_stats_render(input_json: String, mode: String) -> String {
     sol_pi_stats::render(&input_json, &mode)
+}
+
+#[napi(js_name = "dShowmeRoute")]
+pub fn d_showme_route(query: String) -> String {
+    d_showme::route(&query)
+}
+
+#[napi(js_name = "dShowmeAuditHtml")]
+pub fn d_showme_audit_html(html: String) -> String {
+    d_showme::audit_html(&html)
 }
 
 #[napi(js_name = "dRestartSessionId")]

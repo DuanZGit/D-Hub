@@ -52,6 +52,7 @@ Each extension is its own npm package:
 | `@duanz/pi-auto-name` | Automatic session naming |
 | `@duanz/pi-d-split` | Split a session at a cut point |
 | `@duanz/pi-d-deck` | Render decisions as an interactive HTML decision deck |
+| `@duanz/pi-d-showme` | Render reports and explanations as self-contained HTML pages with Rust-powered routing and audit |
 | `@duanz/pi-d-effort` | Map automatic reasoning decisions to levels supported by the active model; Magpie requests stay Magpie-owned |
 | `@duanz/pi-d-live` | Stream thinking and tool calls into a floating layer |
 | `@duanz/pi-pi-cmd-guard` | Block destructive commands |
@@ -91,6 +92,7 @@ Each extension fixes one concrete problem, independently — install only what y
 |---|---|---|
 | [d-effort](extensions/d-effort/) | Selects reasoning levels from the active model's declared capabilities; Magpie-routed Pi requests remain Magpie-owned | `before_agent_start` / command `/effort` |
 | [d-deck](extensions/d-deck/) | Render choices that need a decision as an interactive HTML deck, from the `d_deck` tool or a shorthand draft | Tool `d_deck` |
+| [d-showme](extensions/d-showme/) | L0–L4 explanation ladder rendered to self-contained HTML with Rust routing and audit | Tool `d_showme` |
 | [d-usage](extensions/d-usage/) | All-in-one usage pill and theme-adaptive popover for the pi-web top bar: AGY quotas, Pi session / 7-day totals, Magpie channel quotas and warnings, with a built-in collector | `agent_start` / command `/usage-panel` |
 | [auto-name](extensions/auto-name/) | Names a session from its first sentence. When a completion notification pops up, you can actually tell **which session** finished | `agent_start` |
 | [pi-web-patch-keeper](extensions/pi-web-patch-keeper/) | A pi-web upgrade overwrites my local patches; this extension replays them on load and prompts a restart | On load |

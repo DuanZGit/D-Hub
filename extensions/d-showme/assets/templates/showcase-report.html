@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+  showcase-report.html · 实测 / 调研报告展示台（d-showme）
+  ──────────────────────────────────────────────────────────
+  什么时候用：一次实测或调研已经有结论，要让人 10 秒抓住结论，又能自己核对数字。
+  形状：首屏结论 + 可切换指标的对比条（带基准虚线）+ 可排序明细表 + 证据与后续。
+
+  改内容只改四处：
+  1. 页头 .kicker / h1 / .lede 的文案
+  2. <script> 顶部的 METRICS（指标、单位、越好方向）与 SERIES（每个对象的值；没有的指标不写 key）
+  3. 正文两节（为什么 / 后续）的 HTML
+  4. 页脚口径与来源
+
+  硬约束：单文件、无外链、无裸锚点；手机 390px 表格转卡片；prefers-reduced-motion 关动效。
+  换主题：改 :root 里的 --paper / --ink / --accent 几个变量。
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hyper KV 格式实测（2026-12-28）</title>
+<style>
+:root{
+  --paper:#f8f6f1; --paper-2:#f1ede4;
+  --ink:#1b1916; --ink-2:#47423a; --ink-3:#8b857a;
+  --rule:#d8d2c4; --rule-soft:#e7e2d6;
+  --accent:#9a5b2c; --accent-soft:#f2e6d8;
+  --bar:#c9c2b2;
+  --serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"PingFang SC","Microsoft YaHei",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#161513; --paper-2:#1e1c19;
+    --ink:#eae4d8; --ink-2:#b8b1a3; --ink-3:#8a8377;
+    --rule:#3a362e; --rule-soft:#2a2722;
+    --accent:#d98b5a; --accent-soft:#33251a;
+    --bar:#4a463d;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:var(--sans);font-size:16.5px;line-height:1.75;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:99;opacity:.03;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.page{max-width:880px;margin:0 auto;padding:56px 28px 90px}
+
+/* ── 首屏：眉题 + 论点 + 导语 ─────────────── */
+.kicker{margin:0;font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,4.6vw,42px);line-height:1.22;letter-spacing:-.02em;margin:16px 0 0}
+h1 em{font-style:normal;position:relative;white-space:nowrap}
+h1 em::after{content:"";position:absolute;left:-.03em;right:-.03em;bottom:.06em;height:.34em;background:var(--accent-soft);z-index:-1}
+.lede{margin:16px 0 0;max-width:42em;font-size:16.5px;line-height:1.8;color:var(--ink-2)}
+.lede b{color:var(--ink);font-weight:600}
+code{font-family:var(--mono);font-size:.86em;background:var(--paper-2);padding:1px 5px;border-radius:3px}
+
+/* ── 指标切换 + 对比条 ────────────────────── */
+.switch{display:flex;flex-wrap:wrap;gap:2px 22px;margin:34px 0 0;border-bottom:1px solid var(--rule)}
+.switch button{
+  appearance:none;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;
+  padding:8px 2px 9px;font-family:var(--mono);font-size:13px;letter-spacing:.02em;
+  color:var(--ink-3);cursor:pointer;
+}
+.switch button:hover{color:var(--ink)}
+.switch button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.chart{position:relative;padding:20px 0 8px}
+.bars{display:flex;flex-direction:column;gap:4px}
+.bar-row{display:grid;grid-template-columns:112px 1fr 78px;align-items:center;gap:14px;padding:7px 0}
+.bar-name{display:flex;align-items:baseline;gap:7px;font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.bar-name b{font-weight:600;color:var(--ink)}
+.tag{font-family:var(--sans);font-size:10.5px;line-height:1.5;color:var(--accent);border:1px solid var(--accent);border-radius:3px;padding:0 4px;white-space:nowrap}
+.bar-track{height:16px;background:var(--rule-soft);border-radius:2px;overflow:hidden}
+.bar-fill{height:100%;width:0;border-radius:2px;background:var(--bar);transition:width .55s cubic-bezier(.16,1,.3,1),background-color .3s ease}
+.bar-row.best .bar-fill{background:var(--accent)}
+.bar-val{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;text-align:right;color:var(--ink-2)}
+.bar-row.best .bar-val{color:var(--ink);font-weight:600}
+.bar-row.missing .bar-val{font-family:var(--sans);font-size:12.5px;color:var(--ink-3)}
+.ref{position:absolute;top:20px;bottom:8px;left:0;border-left:1px dashed var(--ink-3);opacity:.75;pointer-events:none;transition:left .45s cubic-bezier(.16,1,.3,1)}
+.chart-note{margin:8px 0 0;max-width:46em;font-size:12.5px;line-height:1.7;color:var(--ink-3)}
+
+/* ── 正文两节 ────────────────────────────── */
+.sec{border-top:1px solid var(--rule);margin-top:64px;padding-top:24px}
+h2{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0 0 16px}
+h2::before{content:"";display:block;width:26px;height:2px;background:var(--accent);margin-bottom:14px}
+.ev{margin:0;padding:0;list-style:none}
+.ev li{position:relative;padding:12px 0 12px 30px;border-bottom:1px solid var(--rule-soft);color:var(--ink-2)}
+.ev li:last-child{border-bottom:0}
+.ev li::before{content:counter(ev,decimal-leading-zero);counter-increment:ev;position:absolute;left:0;top:13px;font-family:var(--mono);font-size:11.5px;color:var(--accent)}
+.ev{counter-reset:ev}
+.ev b{color:var(--ink);font-weight:600}
+
+/* ── 明细表 ─────────────────────────────── */
+.tbl-wrap{margin-top:4px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 10px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--rule-soft)}
+thead th{padding:0;border-bottom:1px solid var(--ink-3)}
+th button{
+  appearance:none;background:none;border:0;width:100%;padding:8px 10px;cursor:pointer;
+  display:flex;align-items:center;gap:4px;font-family:var(--sans);font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;
+}
+th.num button{justify-content:flex-end}
+th button:hover{color:var(--ink)}
+th[aria-sort="ascending"] button::after{content:"↑";font-family:var(--mono);color:var(--accent)}
+th[aria-sort="descending"] button::after{content:"↓";font-family:var(--mono);color:var(--accent)}
+td.num{text-align:right;font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.name{font-family:var(--mono);font-size:13px;font-weight:600;white-space:nowrap}
+td.name .tag{margin-left:6px;font-weight:400}
+td.best{color:var(--accent);font-weight:700}
+tr.pick td{background:var(--paper-2)}
+
+/* ── 页脚 ───────────────────────────────── */
+.foot{margin-top:64px;padding-top:16px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:11.5px;line-height:1.8;color:var(--ink-3)}
+.foot span{display:block}
+
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+
+@media (max-width:600px){
+  .page{padding:36px 18px 70px}
+  .switch{gap:0 16px}
+  .bar-row{grid-template-columns:92px 1fr 66px;gap:10px}
+  .bar-name{font-size:12px;flex-wrap:wrap;gap:2px 5px}
+  .bar-val{font-size:13px}
+  .tbl-wrap{overflow:visible}
+  table,tbody,tr,td{display:block;width:auto}
+  thead{display:none}
+  tr{border:1px solid var(--rule);border-radius:6px;padding:10px 12px;margin-bottom:10px;background:var(--paper)}
+  tr.pick{border-color:var(--accent)}
+  tr.pick td{background:none}
+  td{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border:0;padding:4px 0;text-align:right}
+  td::before{content:attr(data-label);flex:0 0 auto;text-align:left;font-family:var(--sans);font-size:12.5px;color:var(--ink-3)}
+  td.name{justify-content:flex-start;gap:8px;font-size:15px;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--rule-soft)}
+  td.name::before{display:none}
+  td.num{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header>
+    <p class="kicker">hyper · KV 缓存格式实测 · 2026-12-28</p>
+    <h1>k8v4 在这张卡上慢三分之一，最终保留 <em>nvfp4</em></h1>
+    <p class="lede">按你的要求把 <code>--kv k8v4</code> 真跑了一遍：16K prefill 只有 <b>7.45K</b> tok/s（nvfp4 是 11.2K），16K decode 中位 <b>167</b>（nvfp4 192）。原因是 ada.4 在 sm_89 上只给 int8 / nvfp4 做了张量核注意力内核。速度上 int8 与 nvfp4 打平、质量更好；你拍板保留 nvfp4，KV 上限 1.3 GiB 最小。</p>
+
+    <div class="switch" role="group" aria-label="切换对比指标">
+      <button type="button" aria-pressed="true" data-m="decode16">16K decode</button>
+      <button type="button" aria-pressed="false" data-m="prefill16">16K prefill</button>
+      <button type="button" aria-pressed="false" data-m="decode48">48K decode</button>
+      <button type="button" aria-pressed="false" data-m="kv">KV 上限</button>
+      <button type="button" aria-pressed="false" data-m="kld">质量 KLD</button>
+    </div>
+    <div class="chart" id="chart">
+      <div class="bars" id="bars"></div>
+      <div class="ref" id="ref" aria-hidden="true"></div>
+    </div>
+    <p class="chart-note" id="chartNote"></p>
+  </header>
+
+  <section class="sec" id="table-sec">
+    <h2>四种 KV 格式明细</h2>
+    <div class="tbl-wrap">
+      <table id="tbl">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sec" id="why">
+    <h2>为什么不是 k8v4</h2>
+    <ul class="ev">
+      <li><b>引擎文档没有为它做内核。</b>文档把 k8v4 / k8v5 在 Qwen4-35B-A3B 上标成「accepted and not measured」，<code>docs/architecture/continuous.md</code> 写明 k8v4 没有共享窗口注意力内核；ada.4 在 sm_89 上只给 int8 与 nvfp4 做了张量核注意力。</li>
+      <li><b>实测慢一档。</b>16K prefill 7.45K 对 11.2K（−33%），16K decode 167 对 192（−13%）；48K 没测，趋势相同。</li>
+      <li><b>要「K 用 int8 的精确注意力」，<code>--kv int8</code> 已经满足。</b>K/V 全 int8，速度与 nvfp4 打平（16K decode 185 对 192，48K 173 对 176），质量 KLD 0.0714 是四档里最低的。代价是 KV 上限 2.2 GiB，比 nvfp4 多 0.9 GiB 显存。</li>
+      <li><b>你拍板保留 nvfp4。</b>KV 上限 1.3 GiB 最小、decode 最快；质量 KLD 0.0786，比 int8 高 0.007。</li>
+    </ul>
+  </section>
+
+  <section class="sec" id="next">
+    <h2>其他两件事</h2>
+    <ul class="ev">
+      <li><b><code>comfyui.service</code> 已按你说的停掉。</b>状态 inactive，仍 enabled（重启机器会回来）；要长期不启用就说一声 disable。省下 1.5 GB 内存 + 182 MB 显存。</li>
+      <li><b>服务当前参数</b> <code>--kv nvfp4 --spec 32 --ple-io ram --idle-sleep 300</code>，重启 13.6 s，冒烟测试 204.1 tok/s，<code>ctx=187000 kv=nvfp4 vision=gpu0</code>。</li>
+    </ul>
+  </section>
+
+  <footer class="foot">
+    <span>口径：prefill 为首次冷读；decode 为 5 次运行中位数（草稿接受率逐次波动 ±15%）；质量 KLD 来自引擎 docs/precision/qwen4-35b-a3b.md 的 5,120-token 官方测量，越小越好。</span>
+    <span>数据：hyper 本机 /tmp/hyper_bench.py、/tmp/hyper_bench48.py，2026-12-28 07:40–07:50 UTC；引擎 Basalt-Ada v0.11.0-ada.4。</span>
+  </footer>
+
+</main>
+<script>
+(function(){
+  "use strict";
+
+  /* ── 数据：换内容只改这里 ─────────────────────────── */
+  var METRICS = [
+    { id:"decode16",  label:"16K decode",  better:"high", fmt:function(v){ return Math.round(v).toString(); }, desc:"16K 上下文下生成速度（tok/s），5 次运行中位数" },
+    { id:"prefill16", label:"16K prefill", better:"high", fmt:function(v){ return (v/1000).toFixed(2).replace(/0+$/,"").replace(/\.$/,"") + "K"; }, desc:"16K 提示首次冷读速度（tok/s）" },
+    { id:"decode48",  label:"48K decode",  better:"high", fmt:function(v){ return Math.round(v).toString(); }, desc:"48K 上下文生成速度（tok/s）；k8v4 / k8v5 未测" },
+    { id:"kv",        label:"KV 上限",     better:"low",  fmt:function(v){ return v.toFixed(1) + " GiB"; }, desc:"187K 上下文时 KV 缓存占用的显存上限，越短越省" },
+    { id:"kld",       label:"质量 KLD",    better:"low",  fmt:function(v){ return v.toFixed(4); }, desc:"引擎官方 5,120-token 测量，越小越接近原模型" }
+  ];
+  var SERIES = [
+    { id:"nvfp4", name:"nvfp4", tag:"采用", values:{ decode16:192, prefill16:11200, decode48:176, kv:1.3, kld:0.0786 } },
+    { id:"int8",  name:"int8",  values:{ decode16:185, prefill16:11400, decode48:173, kv:2.2, kld:0.0714 } },
+    { id:"k8v4",  name:"k8v4",  values:{ decode16:167, prefill16:7450, kv:1.8 } },
+    { id:"k8v5",  name:"k8v5",  values:{ decode16:159, prefill16:7900, kv:2.0, kld:0.0717 } }
+  ];
+  var REF_ID = "nvfp4";   /* 虚线基准 = 当前采用的那一行 */
+
+  /* ── 渲染：一般不用改 ─────────────────────────────── */
+  var chartEl = document.getElementById("chart");
+  var barsEl = document.getElementById("bars");
+  var refEl = document.getElementById("ref");
+  var noteEl = document.getElementById("chartNote");
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".switch button"));
+  var rows = {};
+
+  function metricOf(id){ return METRICS.filter(function(m){ return m.id === id; })[0]; }
+  function seriesOf(id){ return SERIES.filter(function(s){ return s.id === id; })[0]; }
+  function numbersOf(id){ return SERIES.map(function(s){ return s.values[id]; }).filter(function(v){ return typeof v === "number"; }); }
+  function bestOf(m){
+    var vals = numbersOf(m.id);
+    if (!vals.length) return null;
+    return m.better === "high" ? Math.max.apply(null, vals) : Math.min.apply(null, vals);
+  }
+
+  SERIES.forEach(function(s){
+    var row = document.createElement("div");
+    row.className = "bar-row";
+    var name = document.createElement("div");
+    name.className = "bar-name";
+    var b = document.createElement("b");
+    b.textContent = s.name;
+    name.appendChild(b);
+    if (s.tag){
+      var t = document.createElement("span");
+      t.className = "tag";
+      t.textContent = s.tag;
+      name.appendChild(t);
+    }
+    var track = document.createElement("div");
+    track.className = "bar-track";
+    var fill = document.createElement("div");
+    fill.className = "bar-fill";
+    track.appendChild(fill);
+    var val = document.createElement("div");
+    val.className = "bar-val";
+    row.appendChild(name);
+    row.appendChild(track);
+    row.appendChild(val);
+    barsEl.appendChild(row);
+    rows[s.id] = { row:row, track:track, fill:fill, val:val };
+  });
+
+  function placeRef(m){
+    var refSeries = seriesOf(REF_ID);
+    var v = refSeries ? refSeries.values[m.id] : null;
+    if (typeof v !== "number"){ refEl.style.display = "none"; return; }
+    var max = Math.max.apply(null, numbersOf(m.id));
+    var c = chartEl.getBoundingClientRect();
+    var t = rows[REF_ID].track.getBoundingClientRect();
+    refEl.style.display = "";
+    refEl.style.left = ((t.left - c.left) + (v / max) * t.width).toFixed(1) + "px";
+  }
+
+  function renderMetric(id){
+    var m = metricOf(id);
+    if (!m) return;
+    var max = Math.max.apply(null, numbersOf(id));
+    var best = bestOf(m);
+    SERIES.forEach(function(s){
+      var r = rows[s.id];
+      var v = s.values[id];
+      var has = typeof v === "number";
+      r.row.classList.toggle("missing", !has);
+      r.row.classList.toggle("best", has && v === best);
+      r.fill.style.width = has ? (v / max * 100).toFixed(2) + "%" : "0%";
+      r.val.textContent = has ? m.fmt(v) : "未测";
+    });
+    var rs = seriesOf(REF_ID);
+    var rv = rs.values[id];
+    noteEl.textContent = m.desc + "。虚线标出当前采用的 " + rs.name +
+      (typeof rv === "number" ? "（" + m.fmt(rv) + "）" : "") + "。";
+    tabs.forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.m === id ? "true" : "false"); });
+    requestAnimationFrame(function(){ placeRef(m); });
+  }
+
+  tabs.forEach(function(b){
+    b.addEventListener("click", function(){ renderMetric(b.dataset.m); });
+  });
+
+  /* ── 明细表：点表头排序 ───────────────────────────── */
+  var tbl = document.getElementById("tbl");
+  var thead = tbl.querySelector("thead");
+  var tbody = tbl.querySelector("tbody");
+  var sortState = { key:null, dir:1 };
+
+  var headRow = document.createElement("tr");
+  var th0 = document.createElement("th");
+  var b0 = document.createElement("button");
+  b0.type = "button";
+  b0.textContent = "格式";
+  b0.dataset.k = "name";
+  th0.appendChild(b0);
+  headRow.appendChild(th0);
+  METRICS.forEach(function(m){
+    var th = document.createElement("th");
+    th.className = "num";
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = m.label;
+    b.dataset.k = m.id;
+    th.appendChild(b);
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+
+  function renderBody(){
+    var order = SERIES.slice();
+    if (sortState.key){
+      var k = sortState.key;
+      order.sort(function(a, b){
+        if (k === "name") return a.name.localeCompare(b.name) * sortState.dir;
+        var av = a.values[k], bv = b.values[k];
+        var ah = typeof av === "number", bh = typeof bv === "number";
+        if (!ah && !bh) return 0;
+        if (!ah) return 1;
+        if (!bh) return -1;
+        return (av - bv) * sortState.dir;
+      });
+    }
+    var bestBy = {};
+    METRICS.forEach(function(m){ bestBy[m.id] = bestOf(m); });
+    tbody.textContent = "";
+    order.forEach(function(s){
+      var tr = document.createElement("tr");
+      if (s.tag) tr.className = "pick";
+      var td0 = document.createElement("td");
+      td0.className = "name";
+      td0.dataset.label = "格式";
+      td0.textContent = s.name;
+      if (s.tag){
+        var tg = document.createElement("span");
+        tg.className = "tag";
+        tg.textContent = s.tag;
+        td0.appendChild(tg);
+      }
+      tr.appendChild(td0);
+      METRICS.forEach(function(m){
+        var td = document.createElement("td");
+        td.className = "num";
+        td.dataset.label = m.label;
+        var v = s.values[m.id];
+        td.textContent = typeof v === "number" ? m.fmt(v) : "—";
+        if (typeof v === "number" && v === bestBy[m.id]) td.classList.add("best");
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  thead.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-k]");
+    if (!btn) return;
+    var k = btn.dataset.k;
+    if (sortState.key === k){
+      sortState.dir = -sortState.dir;
+    } else {
+      sortState.key = k;
+      if (k === "name") sortState.dir = 1;
+      else sortState.dir = metricOf(k).better === "high" ? -1 : 1;
+    }
+    Array.prototype.forEach.call(thead.querySelectorAll("th"), function(th){ th.removeAttribute("aria-sort"); });
+    btn.closest("th").setAttribute("aria-sort", sortState.dir === 1 ? "ascending" : "descending");
+    renderBody();
+  });
+
+  renderBody();
+  var initial = tabs.filter(function(b){ return b.getAttribute("aria-pressed") === "true"; })[0] || tabs[0];
+  requestAnimationFrame(function(){ renderMetric(initial.dataset.m); });
+  window.addEventListener("resize", function(){
+    var cur = tabs.filter(function(b){ return b.getAttribute("aria-pressed") === "true"; })[0];
+    if (cur) placeRef(metricOf(cur.dataset.m));
+  });
+})();
+</script>
+</body>
+</html>
