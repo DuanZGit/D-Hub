@@ -31,7 +31,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.3"
+    "@duanz/pi-rust-core": "^1.0.4"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

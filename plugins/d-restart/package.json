@@ -46,6 +46,6 @@
     "directory": "plugins/d-restart"
   },
   "dependencies": {
-    "@duanz/pi-rust-core": "^1.0.3"
+    "@duanz/pi-rust-core": "^1.0.4"
   }
 }
